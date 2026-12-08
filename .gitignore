@@ -1,0 +1,17 @@
+# pliki pomocnicze LaTeX-a
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+projekt_inzynierski.pdf
+
+# R / RStudio
+.Rhistory
+.RData
+.Rproj.user/
+
+# artykuly (PDF-y z literatura nie ida do repo)
+literatura/

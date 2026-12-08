@@ -1,0 +1,1936 @@
+\documentclass[11pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{natbib}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{booktabs}
+\graphicspath{{wykresy/}}
+\geometry{margin=2.5cm}
+
+%=============================================================
+%  PREAMBUŁA -- definicje operatorów i~skrótów matematycznych
+%=============================================================
+
+% Zbiory liczbowe
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Q}{\mathbb{Q}}
+
+% Rozkłady i~funkcje
+\newcommand{\NNN}{\mathcal{N}}
+\newcommand{\LLL}{\mathcal{L}}
+
+% Oznaczenia statystyczne
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\PPP}{\mathbb{P}}
+\newcommand{\QE}{\widehat{Q}^{E}_{n}}
+\newcommand{\FE}{\widehat{F}^{E}_{n}}
+\newcommand{\thn}{\widehat{\theta}_n}
+
+% Zbiory indeksów
+\newcommand{\zbodjedendon}{\{1,\ldots,n\}}
+\newcommand{\zbodjedendod}{\{1,\ldots,d\}}
+\newcommand{\odjedendon}{1,\ldots,n}
+\newcommand{\odjedendod}{1,\ldots,d}
+
+% Całki i~sumy
+\newcommand{\intI}{\int_0^1}
+\newcommand{\intab}{\int_a^b}
+\newcommand{\sumin}{\sum_{i=1}^{n}}
+\newcommand{\sumjn}{\sum_{j=1}^{n}}
+\newcommand{\sumkn}{\sum_{k=1}^{n}}
+
+% Strzałki zbieżności
+\newcommand{\convpn}{\xrightarrow[n\to\infty]{P}}
+\newcommand{\convdn}{\xrightarrow[n\to\infty]{d}}
+\newcommand{\convasn}{\xrightarrow[n\to\infty]{\text{a.s.}}}
+\newcommand{\convp}{\xrightarrow[]{P}}
+\newcommand{\convd}{\xrightarrow[]{d}}
+\newcommand{\convas}{\xrightarrow[]{\text{a.s.}}}
+
+% Operatory
+\DeclareMathOperator*{\arginf}{arg\,inf}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\bias}{bias}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\indicator}{\mathbbm{1}}
+
+% Środowiska definicji i~uwag
+\theoremstyle{definition}
+\newtheorem{definition}{Definicja}
+\newtheorem*{uwaga}{Uwaga}
+
+%=============================================================
+
+\title{Nieparametryczna estymacja funkcji kwantylowej i\\
+kwantyli ekstremalnych}
+\author{Marek Cholewa \\ Paweł Solecki}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+\section{Wstęp}
+
+W~analizie ryzyka rynkowego istotne jest oszacowanie, jak duża
+może być strata w~ciągu jednej sesji giełdowej. Jedną z~miar
+stosowanych w~tym celu jest wartość zagrożona ryzykiem
+(ang.~\textit{Value at Risk}, VaR), którą wyznacza się jako
+kwantyl rozkładu strat. Estymacja kwantyli wysokiego rzędu jest trudna,
+ponieważ w~próbie występuje niewiele obserwacji odpowiadających
+dużym stratom. Problem ten jest szczególnie istotny w~małych
+próbach oraz w~przypadku rozkładów o~ciężkich ogonach.
+
+Celem projektu jest porównanie wybranych nieparametrycznych
+estymatorów skrajnych kwantyli oraz ich zastosowanie do wyznaczania
+wartości zagrożonej ryzykiem w~analizie danych finansowych. 
+W~pracy porównane zostaną dwa podejścia do wyznaczania jednodniowego
+VaR dla trzech indeksów giełdowych. W~podejściu bezwarunkowym kwantyl
+będzie szacowany bezpośrednio na podstawie historycznych strat. W~podejściu
+warunkowym kwantyl zostanie oszacowany na podstawie
+standaryzowanych reszt, a~do wyznaczenia VaR wykorzystana
+zostanie prognoza zmienności z~modelu GARCH.
+
+W~części metodologicznej przedstawione zostaną estymatory
+kwantyli Hyndmana--Fan, Hutsona, Harrella--Davisa oraz
+Jokiel-Rokity i~Siedlaczek, a~także kryteria ich oceny.
+Następnie w~badaniu symulacyjnym estymatory zostaną porównane
+dla prób o~różnych liczebnościach, losowanych z~rozkładów
+$t$-Studenta i~$\alpha$-stabilnych. Porównanie obejmie
+kwantyle rzędów $0{,}95$, $0{,}99$ i~$0{,}999$.
+W~części empirycznej wykorzystane zostaną dzienne
+logarytmiczne stopy zwrotu obliczone na podstawie wartości
+zamknięcia indeksów WIG20, S\&P~500 i~Nikkei~225 w~okresie
+od 1 stycznia 2010 r. do 31 grudnia 2025 r. Dla każdego
+indeksu porównane zostaną oszacowania jednodniowego VaR
+w~wariancie bezwarunkowym oraz w~wariancie warunkowym
+opartym na modelu GARCH.
+
+\section{Opis metodologii}\label{sec:metodologia}
+
+\subsection{Podstawowe pojęcia}
+
+\begin{definition}[Dystrybuanta]
+Dystrybuantą zmiennej losowej $X$ nazywamy funkcję
+$F\colon\R\to[0,1]$ określoną wzorem
+\begin{equation}
+	F(x)=\PPP(X\leq x), \qquad x\in\R.
+	\label{eq:dystrybuanta}
+\end{equation}
+\end{definition}
+
+\begin{definition}[Kwantyl]
+Kwantylem rzędu $p\in(0,1)$ rozkładu o~dystrybuancie $F$
+nazywamy liczbę
+\begin{equation}
+	Q(p)=\inf\{x\in\R:F(x)\geq p\}.
+	\label{eq:kwantyl}
+\end{equation}
+\end{definition}
+
+\begin{definition}[Funkcja kwantylowa]
+Funkcją kwantylową rozkładu o~dystrybuancie $F$ nazywamy
+funkcję $Q\colon(0,1)\to\R$, która każdemu $p\in(0,1)$
+przyporządkowuje kwantyl rzędu $p$:
+\begin{equation}
+	Q(p)=F^{-1}(p)
+	=\inf\{x\in\R:F(x)\geq p\}.
+	\label{eq:funkcja_kwantylowa}
+\end{equation}
+Symbol $F^{-1}$ oznacza funkcję odwrotną
+do dystrybuanty $F$.
+\end{definition}
+
+\begin{definition}[Dystrybuanta empiryczna]
+Niech $X_1,\ldots,X_n$ będzie próbą losową z~rozkładu
+o~dystrybuancie $F$. Dystrybuantą empiryczną nazywamy
+estymator określony wzorem
+\begin{equation}
+	\FE(t)=\frac{1}{n}\sum_{i=1}^{n}
+	\mathbf{1}_{(-\infty,t]}(X_i),
+	\qquad t\in\R,
+	\label{eq:dystrybuanta_empiryczna}
+\end{equation}
+gdzie
+\[
+\mathbf{1}_{(-\infty,t]}(X_i)=
+\begin{cases}
+	1, & \text{gdy } X_i\leq t,\\
+	0, & \text{gdy } X_i>t.
+\end{cases}
+\]
+\end{definition}
+
+\begin{definition}[Statystyka pozycyjna]
+$k$-tą statystyką pozycyjną próby $X_1,\ldots,X_n$
+nazywamy jej $k$-ty najmniejszy element, oznaczany przez
+$X_{(k)}$, gdzie $k=1,\ldots,n$. Zatem
+\[
+X_{(1)}\leq X_{(2)}\leq\ldots\leq X_{(n)}.
+\]
+\end{definition}
+
+\begin{definition}[L-estymator]
+L-estymatorem nazywamy kombinację liniową statystyk pozycyjnych
+próby $X_1,\ldots,X_n$, czyli statystykę postaci
+\begin{equation}
+	L_n=\sum_{i=1}^{n}a_{i,n}X_{(i)},
+	\label{eq:l_statystyka}
+\end{equation}
+gdzie $a_{i,n}\in\R$ są ustalonymi, nielosowymi
+współczynnikami. L-estymator nazywany jest również L-statystyką.
+\end{definition}
+
+\subsection{Estymatory kwantyli}
+
+\begin{definition}[Estymator Hyndmana--Fan]\label{def:hf}
+Dla $p\in(0,1)$ oraz $1\leq j\leq n-1$
+estymator kwantyla ma postać
+\begin{equation}
+	\widehat Q_{\mathrm{HF}}(p)
+	=(1-\gamma)X_{(j)}+\gamma X_{(j+1)},
+	\label{eq:hyndman_fan}
+\end{equation}
+gdzie
+\[
+j=\lfloor np+m\rfloor,
+\qquad
+\gamma=np+m-j,
+\qquad
+m=\alpha+p(1-\alpha-\beta).
+\]
+Zgodnie z~rekomendacją autorów \citep{HyndmanFan1996}
+przyjmujemy $\alpha=\beta=\frac{1}{3}$, a~zatem
+\[
+m=\frac{p+1}{3}.
+\]
+Dla ustalonego $p$ estymator jest L-estymatorem.
+\end{definition}
+
+\begin{definition}[Estymator Hutsona]\label{def:hutson}
+Dla $p\in(0,1)$ oraz $\tau>0$ estymator Hutsona
+kwantyla rzędu $p$ \citep{Hutson2022} definiujemy wzorem
+\begin{equation}
+	\widehat Q_{\tau}(p)
+	=\argmin_{\theta\in\R}
+	\frac{1}{n}\sum_{i=1}^{n}
+	\left[
+	g_{\tau}(X_i-\theta)
+	+(2p-1)(X_i-\theta)
+	\right],
+	\label{eq:hutson}
+\end{equation}
+gdzie
+\[
+g_{\tau}(x)
+=\tau\left[
+\log\left(1+e^{x/\tau}\right)
++\log\left(1+e^{-x/\tau}\right)
+\right].
+\]
+Zgodnie z~propozycją autora parametr wygładzania
+przyjmujemy w~postaci
+\[
+\widehat{\tau}_n=\frac{s}{\sqrt{n}},
+\qquad
+s=\sqrt{\frac{1}{n-1}
+	\sum_{i=1}^{n}(X_i-\overline X)^2},
+\qquad
+\overline X=\frac{1}{n}\sum_{i=1}^{n}X_i.
+\]
+W~analizie stosujemy estymator
+$\widehat Q_{\mathrm{H}}(p)
+=\widehat Q_{\widehat{\tau}_n}(p)$.
+Estymator Hutsona nie jest L-estymatorem.
+\end{definition}
+
+\begin{definition}[Estymator Harrella--Davisa]\label{def:hd}
+Dla $p\in(0,1)$ estymator Harrella--Davisa kwantyla rzędu $p$
+\citep{HarrellDavis1982} ma postać
+\begin{equation}
+	\widehat Q_{\mathrm{HD}}(p)
+	= \sum_{i=1}^{n} w_{i,n}(p) X_{(i)},
+	\label{eq:harrell_davis}
+\end{equation}
+gdzie
+\[
+w_{i,n}(p)
+= B_{a,b}\left(\frac{i}{n}\right)
+- B_{a,b}\left(\frac{i-1}{n}\right),
+\qquad i=1,\ldots,n,
+\]
+$B_{a,b}$ oznacza dystrybuantę rozkładu beta
+o~parametrach
+\[
+a=(n+1)p, \qquad b=(n+1)(1-p).
+\]
+Dla ustalonych $n$ i~$p$ wagi są nielosowe, zatem
+$\widehat Q_{\mathrm{HD}}(p)$ jest L-estymatorem.
+\end{definition}
+
+\begin{definition}[Estymator Jokiel-Rokity i~Siedlaczek]\label{def:jrs}
+Niech $X_{(1)}\leq\ldots\leq X_{(n)}$ oznaczają statystyki
+pozycyjne próby $X_1,\ldots,X_n$, $n\geq 2$. Estymator
+zaproponowany przez \citet{JR2019} jest funkcją odwrotną do
+ciągłego i~ściśle rosnącego estymatora dystrybuanty
+$\widehat F^{M}_n$, skonstruowanego w~kilku krokach.
+
+Najpierw próbę uzupełnia się o~dwa punkty skrajne
+\citep[s.~291]{JR2019}:
+\[
+X_{(0)}=\tfrac{3}{2}X_{(1)}-\tfrac{1}{2}X_{(2)},
+\qquad
+X_{(n+1)}=\tfrac{3}{2}X_{(n)}-\tfrac{1}{2}X_{(n-1)},
+\]
+i~definiuje środki przedziałów pomiędzy kolejnymi statystykami
+pozycyjnymi oraz ich odległości \citep[s.~290]{JR2019}:
+\[
+M_j=\frac{X_{(j-1)}+X_{(j)}}{2},\quad j=1,\ldots,n+1,
+\]
+\[
+R_j=M_{j+1}-M_j=\frac{X_{(j+1)}-X_{(j-1)}}{2},\quad j=1,\ldots,n.
+\]
+Punktem wyjścia jest estymator dystrybuanty zaproponowany
+w~artykule \citet{JR2013}, który ma postać \citep[s.~290]{JR2019}
+\[
+\widehat F^{JP}_n(t)=\frac{t-M_k}{nR_k}+\frac{k-1}{n}
+\qquad\text{dla } M_k\leq t\leq M_{k+1},\quad k=1,\ldots,n,
+\]
+przy czym $\widehat F^{JP}_n(t)=0$ dla $t<M_1$ oraz
+$\widehat F^{JP}_n(t)=1$ dla $t>M_{n+1}$. Oparty na nim
+estymator kwantyla nie ma własności P3, P4 i~P6 z~pracy
+\citet{HyndmanFan1996}, dlatego autorki symetryzują
+estymator $\widehat F^{JP}_n$, przyjmując
+\citep[s.~291]{JR2019}
+\[
+\widehat F^{M}_n(X_{(k)})
+=\frac{\widehat F^{JP}_n(X_{(k)})
+	+\bigl(1-\widehat F^{JP}_n(X_{(n-k+1)})\bigr)}{2}
+=1-\widehat F^{M}_n(X_{(n-k+1)}),
+\qquad k\in\{1,\ldots,l\},
+\]
+gdzie $n=2l$ lub $n=2l+1$, a~dla $n=2l+1$ dodatkowo
+$\widehat F^{M}_n(X_{(l+1)})=1/2$. Ponadto
+\[
+\widehat F^{M}_n\!\left(\frac{X_{(j)}+X_{(j+1)}}{2}\right)=\frac{j}{n},
+\quad j=1,\ldots,n-1,
+\qquad
+\widehat F^{M}_n(X_{(0)})=0,
+\qquad
+\widehat F^{M}_n(X_{(n+1)})=1.
+\]
+Estymator $\widehat F^{M}_n$ powstaje przez liniową interpolację
+pomiędzy punktami
+$(X_{(0)},0)$, $(X_{(1)},\widehat F^{M}_n(X_{(1)}))$,
+$\bigl(\tfrac{X_{(1)}+X_{(2)}}{2},\tfrac{1}{n}\bigr)$, \ldots,
+$(X_{(n)},\widehat F^{M}_n(X_{(n)}))$, $(X_{(n+1)},1)$.
+
+Estymatorem kwantyla rzędu $p$ jest
+$\hat x^{M}_{p,n}=\widehat Q^{M}_n(p)$, gdzie
+\citep[wzór~(2.7), s.~292]{JR2019}
+\[
+\widehat Q^{M}_n(p)=
+\begin{cases}
+	X_{(0)}+\dfrac{X_{(1)}-X_{(0)}}{\widehat F^{M}_n(X_{(1)})}\,p,
+	& p\in\bigl[0,\widehat F^{M}_n(X_{(1)})\bigr],\\[10pt]
+	X_{(k)}+\dfrac{X_{(k+1)}-X_{(k)}}{2\bigl[k/n-\widehat F^{M}_n(X_{(k)})\bigr]}
+	\bigl[p-\widehat F^{M}_n(X_{(k)})\bigr],
+	& p\in\bigl[\widehat F^{M}_n(X_{(k)}),k/n\bigr],\\[10pt]
+	\dfrac{X_{(k)}+X_{(k+1)}}{2}
+	+\dfrac{X_{(k+1)}-X_{(k)}}{2\bigl[\widehat F^{M}_n(X_{(k+1)})-k/n\bigr]}
+	\Bigl(p-\dfrac{k}{n}\Bigr),
+	& p\in\bigl[k/n,\widehat F^{M}_n(X_{(k+1)})\bigr],\\[10pt]
+	X_{(n)}+\dfrac{X_{(n+1)}-X_{(n)}}{1-\widehat F^{M}_n(X_{(n)})}
+	\bigl[p-\widehat F^{M}_n(X_{(n)})\bigr],
+	& p\in\bigl[\widehat F^{M}_n(X_{(n)}),1\bigr],
+\end{cases}
+\]
+dla $k=1,\ldots,n-1$. W~analizie stosujemy estymator
+$\widehat Q_{\mathrm{JRS}}(p)=\widehat Q^{M}_n(p)$.
+\end{definition}
+
+Funkcja $\widehat Q^{M}_n$ ma wszystkie własności P1--P6
+z~pracy \citet{HyndmanFan1996} oraz jest ekwiwariantna
+względem przekształceń afinicznych $x\mapsto cx+a$, $c>0$
+\citep[s.~292]{JR2019}. Z~prawdopodobieństwem jeden
+$\sup_{t\in\R}|\widehat F^{M}_n(t)-\FE(t)|\leq 1/n$
+\citep[s.~291]{JR2019}. Wynika stąd, że estymator
+$\hat x^{M}_{p,n}$ jest mocno zgodny
+\citep[Wniosek~3.4]{JR2019} oraz, jeżeli $F$ ma w~otoczeniu
+kwantyla $x_p$ gęstość $f$ dodatnią i~ciągłą w~punkcie $x_p$,
+asymptotycznie normalny ze średnią $x_p$ i~wariancją
+$p(1-p)/[f^2(x_p)\,n]$ \citep[Wnioski~3.7 i~3.8]{JR2019},
+tak jak kwantyl próbkowy.
+
+Wartości $\widehat F^{M}_n(X_{(k)})$, wyznaczające węzły
+interpolacji (ang.~\emph{plotting positions}), zależą od ilorazów odstępów pomiędzy statystykami
+pozycyjnymi, zatem współczynniki przy $X_{(k)}$ są losowe
+i~estymator JRS nie jest L-estymatorem. Przy przyjętym wyborze
+punktów $X_{(0)}$ i~$X_{(n+1)}$ z~powyższych wzorów wynika
+$\widehat F^{M}_n(X_{(n)})=(n-1/3)/n$. Dla $p\geq(n-1/3)/n$
+estymator przyjmuje więc postać
+\[
+\widehat Q^{M}_n(p)=X_{(n)}+\Bigl(\tfrac{3}{2}np-\tfrac{3}{2}n+\tfrac{1}{2}\Bigr)
+\bigl(X_{(n)}-X_{(n-1)}\bigr),
+\]
+czyli jest liniową ekstrapolacją poza największą obserwację
+w~próbie, opartą na dwóch największych statystykach pozycyjnych.
+
+\subsection{Obciążenie i kryteria oceny estymatorów}
+
+\begin{definition}[Obciążenie estymatora]
+Niech $\widehat{\vartheta}$ będzie estymatorem parametru
+$\vartheta\in\Theta$. Jeżeli $\E_{\vartheta}(\widehat{\vartheta})$
+jest skończona, to obciążenie estymatora w~punkcie $\vartheta$
+definiujemy jako
+\[
+\bias_{\vartheta}(\widehat{\vartheta})
+= \E_{\vartheta}(\widehat{\vartheta})-\vartheta.
+\]
+Estymator $\widehat{\vartheta}$ nazywamy nieobciążonym, jeżeli
+\[
+\E_{\vartheta}(\widehat{\vartheta})=\vartheta
+\qquad \text{dla każdego } \vartheta\in\Theta.
+\]
+Dla estymatora kwantyla $\widehat Q_n(p)$ obciążenie
+przy rozkładzie $F$ wynosi
+\[
+\bias_F\bigl(\widehat Q_n(p)\bigr)
+= \E_F\bigl[\widehat Q_n(p)\bigr]-Q(p),
+\]
+o~ile wartość oczekiwana jest skończona. Symbol $\E_F$
+oznacza wartość oczekiwaną względem rozkładu próby z~rozkładu $F$.
+\end{definition}
+
+\begin{definition}[Błąd średniokwadratowy]
+Błędem średniokwadratowym estymatora $\widehat{\vartheta}$
+parametru $\vartheta$ nazywamy wartość oczekiwaną kwadratu
+różnicy między estymatorem a~wartością parametru:
+\[
+\mathrm{MSE}_{\vartheta}(\widehat{\vartheta})
+= \E_{\vartheta}\bigl[(\widehat{\vartheta}-\vartheta)^2\bigr].
+\]
+Jeżeli estymator ma skończony drugi moment, to
+\[
+\mathrm{MSE}_{\vartheta}(\widehat{\vartheta})
+= \Var_{\vartheta}(\widehat{\vartheta})
++ \bigl[\bias_{\vartheta}(\widehat{\vartheta})\bigr]^2.
+\]
+Dla estymatora kwantyla $\widehat Q_n(p)$ przy rozkładzie $F$
+otrzymujemy
+\[
+\mathrm{MSE}_F\bigl(\widehat Q_n(p)\bigr)
+= \E_F\bigl[(\widehat Q_n(p)-Q(p))^2\bigr].
+\]
+\end{definition}
+
+\begin{definition}[Kryterium Zielińskiego]
+Niech $\widehat Q_n(p)$ będzie estymatorem kwantyla rzędu
+$p\in(0,1)$ rozkładu o~dystrybuancie $F$. Zgodnie
+z~\citet{Zielinski1999} dokładność estymatora mierzymy za pomocą
+średniego odchylenia bezwzględnego na skali dystrybuanty:
+\begin{equation}
+	\mathrm{FMAD}_F\bigl(\widehat Q_n(p)\bigr)
+	= \E_F\bigl[\lvert F(\widehat Q_n(p))-p\rvert\bigr].
+	\label{eq:fmad}
+\end{equation}
+Mniejsza wartość $\mathrm{FMAD}_F$ oznacza większą dokładność
+według tego kryterium. Ponieważ $F(\widehat Q_n(p))\in[0,1]$,
+wartość $\mathrm{FMAD}_F$ jest zawsze skończona, a~zatem kryterium
+to może być wykorzystywane również w~przypadku rozkładów
+ciężkoogonowych.
+\end{definition}
+
+\subsection{Rozważane rozkłady prawdopodobieństwa}
+
+\begin{definition}[Rozkład $t$-Studenta]\label{def:rozklad_t_studenta}
+Niech $U\sim\mathcal{N}(0,1)$ oraz $Z\sim\chi^2_\nu$
+będą niezależnymi zmiennymi losowymi, gdzie $\nu>0$
+oznacza liczbę stopni swobody. Zmienna losowa
+\[
+T=\frac{U}{\sqrt{Z/\nu}}
+\]
+ma rozkład $t$-Studenta z~$\nu$ stopniami swobody,
+oznaczany przez $t_\nu$.
+\end{definition}
+
+\begin{definition}[Rozkład $\alpha$-stabilny]\label{def:rozklad_stabilny}
+Rozkładem $\alpha$-stabilnym $S(\alpha,\beta,m,c)$ nazywamy
+rozkład o~funkcji charakterystycznej postaci
+\[
+\varphi_{\alpha,\beta,m,c}(t)
+= \exp\!\left\{
+\mathrm{i}mt-|ct|^\alpha
+\bigl(1-\mathrm{i}\beta\,l(t)\bigr)
+\right\}, \qquad t\ne 0,
+\]
+gdzie $\varphi_{\alpha,\beta,m,c}(0)=1$ oraz
+\[
+l(t)=
+\begin{cases}
+	\displaystyle \operatorname{sgn}(t)
+	\tan\!\left(\frac{\pi\alpha}{2}\right),
+	& \alpha\ne 1, \\[6pt]
+	\displaystyle -\frac{2}{\pi}
+	\operatorname{sgn}(t)\ln|t|,
+	& \alpha=1.
+\end{cases}
+\]
+Parametry rozkładu to
+\begin{itemize}
+	\item $\alpha\in(0,2]$ — parametr kształtu, zwany
+	indeksem stabilności,
+	\item $\beta\in[-1,1]$ — parametr skośności,
+	\item $m\in\R$ — parametr przesunięcia,
+	\item $c>0$ — parametr skali.
+\end{itemize}
+\end{definition}
+
+\begin{uwaga}
+Przyjmując $\alpha=2$ i~$\beta=0$, otrzymujemy rozkład normalny
+$\NNN(m,2c^2)$. Innym szczególnym przypadkiem jest rozkład
+Cauchy'ego z~parametrem położenia $m$ i~parametrem skali $c$,
+otrzymywany dla $\alpha=1$ i~$\beta=0$.
+\end{uwaga}
+
+\subsection{Metody analizy danych finansowych}
+
+\begin{definition}[Wartość zagrożona ryzykiem]
+Wartość zagrożona ryzykiem (ang.~\emph{Value at Risk}, VaR)
+jest miarą ryzyka straty związanej z~inwestycją lub portfelem inwestycji. Dla ustalonego horyzontu czasowego i~poziomu $p$ wyznacza najmniejszy próg, którego strata nie przekroczy z~prawdopodobieństwem co najmniej $p$. Na przykład jednodniowy VaR na poziomie $0{,}99$ wyznacza próg, którego przekroczenie w~ciągu jednej sesji ma prawdopodobieństwo co najwyżej $1\%$.
+\end{definition}
+
+Instytucje finansowe i~organy nadzoru wykorzystują VaR między innymi do oceny ryzyka rynkowego i~szacowania kapitału potrzebnego do pokrycia potencjalnych strat.
+
+\begin{definition}[Bezwarunkowy VaR]
+Niech $L_t=-r_t$ oznacza dzienną stratę, a~$F_L$ jej
+bezwarunkową dystrybuantę. Bezwarunkową wartość zagrożoną
+ryzykiem na poziomie $p\in(0,1)$ definiujemy jako
+\[
+\mathrm{VaR}^{\mathrm{bez}}_p
+= Q_L(p)
+= \inf\{x\in\R : F_L(x)\geq p\}.
+\]
+W~analizie danych $\mathrm{VaR}^{\mathrm{bez}}_p$ szacujemy
+za pomocą estymatorów kwantyla zastosowanych bezpośrednio
+do historycznych strat $L_1,\ldots,L_t$.
+\end{definition}
+
+\medskip
+\begin{definition}[Warunkowy VaR]
+Niech $\mathcal F_t$ oznacza informację dostępną do końca
+sesji $t$, a~$L_{t+1}=-r_{t+1}$ stratę w~następnej sesji.
+Warunkowy VaR na poziomie $p\in(0,1)$ definiujemy jako
+kwantyl warunkowego rozkładu straty:
+\[
+\mathrm{VaR}^{\mathrm{war}}_{p,t+1}
+= \inf\bigl\{x\in\R :
+\PPP(L_{t+1}\leq x\mid\mathcal F_t)\geq p\bigr\}.
+\]
+\end{definition}
+
+\medskip
+\noindent\textbf{Model GARCH.}\\
+Stopę zwrotu zapisujemy w~postaci
+\[
+r_t=\mu_t+\varepsilon_t,
+\qquad
+\varepsilon_t=\sigma_t Z_t,
+\]
+gdzie $\mu_t$ jest średnią warunkową, a~$\sigma_t$ warunkowym
+odchyleniem standardowym. Obie wielkości są wyznaczane
+na podstawie informacji $\mathcal F_{t-1}$.
+Innowacje $Z_t$ mają jednakowy rozkład o~średniej zero
+i~skończonej wariancji, standaryzowanej do jedności.
+Zakładamy, że $Z_t$ jest niezależna od $\mathcal F_{t-1}$.
+
+W~modelu GARCH$(k,\ell)$ wariancję warunkową opisuje
+równanie
+\[
+\sigma_t^2
+=\omega
++\sum_{i=1}^{\ell}a_i\varepsilon_{t-i}^2
++\sum_{j=1}^{k}b_j\sigma_{t-j}^2,
+\]
+gdzie $\omega>0$, $a_i\geq 0$ oraz $b_j\geq 0$.
+Parametr $k$ oznacza liczbę opóźnień wariancji warunkowej,
+a~$\ell$ liczbę opóźnień kwadratów składnika losowego.
+Warunek
+\[
+\sum_{i=1}^{\ell}a_i+\sum_{j=1}^{k}b_j<1
+\]
+zapewnia skończoną wariancję bezwarunkową składnika
+$\varepsilon_t$ w~stacjonarnym modelu GARCH.
+
+\medskip
+\noindent\textbf{Wyznaczanie warunkowego VaR}\\
+Ponieważ $L_{t+1}=-\mu_{t+1}+\sigma_{t+1}(-Z_{t+1})$,
+warunkowy VaR ma postać
+\[
+\mathrm{VaR}^{\mathrm{war}}_{p,t+1}
+=-\mu_{t+1}+\sigma_{t+1}Q_{-Z}(p),
+\]
+gdzie $Q_{-Z}(p)$ oznacza kwantyl rzędu $p$ rozkładu
+innowacji ze zmienionym znakiem.
+
+Po dopasowaniu modelu wyznaczamy standaryzowane reszty
+\[
+\widehat Z_s
+=\frac{r_s-\widehat\mu_s}{\widehat\sigma_s},
+\qquad s=1,\ldots,t.
+\]
+Kwantyl $Q_{-Z}(p)$ szacujemy za pomocą opisanych wcześniej
+estymatorów zastosowanych do wartości
+$-\widehat Z_1,\ldots,-\widehat Z_t$. Otrzymujemy
+\[
+\widehat{\mathrm{VaR}}^{\mathrm{war}}_{p,t+1}
+=-\widehat\mu_{t+1\mid t}
++\widehat\sigma_{t+1\mid t}\widehat Q_{-Z}(p),
+\]
+gdzie $\widehat\mu_{t+1\mid t}$ oraz
+$\widehat\sigma_{t+1\mid t}$ są prognozami średniej
+i~warunkowego odchylenia standardowego na sesję $t+1$,
+wyznaczonymi na podstawie informacji dostępnej do końca
+sesji $t$.
+
+\begin{definition}[Ważony test Ljunga--Boxa]
+Ważony test Ljunga--Boxa jest odmianą testu Ljunga--Boxa
+\citep{LjungBox1978}. Służy on do łącznej oceny autokorelacji
+szeregu czasowego dla opóźnień od $1$ do $h$. Hipoteza zerowa
+ma postać
+\[
+H_0 \colon \rho_1 = \rho_2 = \dots = \rho_h = 0,
+\]
+gdzie $\rho_k$ oznacza autokorelację szeregu przy opóźnieniu $k$.
+Zgodnie z~hipotezą alternatywną co najmniej jedna z~tych
+autokorelacji jest różna od zera.
+
+Statystyka testowa ma postać
+\[
+Q_W = n(n+2)\sum_{k=1}^{h}
+\frac{h-k+1}{h}\,\frac{\widehat{\rho}_k^{\,2}}{n-k},
+\]
+gdzie $n$ jest liczbą obserwacji, $h$ maksymalnym opóźnieniem,
+a~$\widehat{\rho}_k$ autokorelacją z~próby przy opóźnieniu $k$.
+Czynnik $(h-k+1)/h$ przypisuje większe wagi krótszym opóźnieniom.
+\end{definition}
+
+W~analizie test zastosowano osobno do standaryzowanych reszt
+modelu GARCH oraz do ich kwadratów. Test dla kwadratów reszt
+pozwala ocenić, czy po standaryzacji wielkość odchyleń nadal
+wykazuje zależność między sesjami.
+
+\section{Eksperymenty symulacyjne}
+
+\subsection{Cel i plan eksperymentu}
+
+Celem badania symulacyjnego jest porównanie dokładności
+czterech estymatorów skrajnych kwantyli: Hyndmana--Fan (HF,
+Definicja~\ref{def:hf}), Hutsona (Definicja~\ref{def:hutson}), Harrella--Davisa (HD,
+Definicja~\ref{def:hd}) oraz Jokiel-Rokity i~Siedlaczek (JRS,
+Definicja~\ref{def:jrs}). Badamy, jak dokładność tych estymatorów zależy
+od liczebności próby, rzędu szacowanego kwantyla oraz ciężkości
+i~asymetrii ogona rozkładu generującego dane.
+
+Rozważamy liczebności $n\in\{20,50,100,200\}$ oraz kwantyle
+rzędów $p\in\{0{,}95;\,0{,}99;\,0{,}999\}$. Wielkością, która
+w~istotny sposób różnicuje te scenariusze, jest $n(1-p)$, czyli
+oczekiwana liczba obserwacji w~próbie przekraczających szacowany
+kwantyl. Dla $p=0{,}95$ wynosi ona od $1$ do $10$, dla
+$p=0{,}99$ od $0{,}2$ do $2$, a~dla $p=0{,}999$ od $0{,}02$
+do $0{,}2$. W~ostatnim przypadku w~typowej próbie żadna
+obserwacja nie przekracza szacowanego kwantyla, a~estymacja
+wymaga wyjścia poza zakres danych. Są to warunki trudniejsze
+niż w~analizie danych rzeczywistych (rozdział~\ref{sec:dane}), gdzie przy
+liczebności próby około $4000$ na poziom $0{,}999$ przypadają
+średnio około cztery obserwacje powyżej kwantyla.
+
+\subsection{Schemat generowania danych}
+
+Próby generujemy z~sześciu rozkładów zestawionych
+w~tabeli~\ref{tab:rozklady_symulacja}. Rozkład $t$-Studenta
+z~$\nu$ stopniami swobody (Definicja~\ref{def:rozklad_t_studenta}) ma gęstość
+\[
+f_\nu(x)=\frac{\Gamma\!\left(\frac{\nu+1}{2}\right)}
+{\sqrt{\nu\pi}\,\Gamma\!\left(\frac{\nu}{2}\right)}
+\left(1+\frac{x^2}{\nu}\right)^{-\frac{\nu+1}{2}},
+\qquad x\in\R.
+\]
+Rozkłady $t_3$ i~$t_7$ są symetryczne i~różnią się ciężkością
+ogonów. Rozkład $t_\nu$ ma skończone momenty wyłącznie rzędów
+mniejszych od $\nu$, zatem rozkład $t_3$ ma skończoną wariancję,
+ale nieskończony moment rzędu trzeciego, natomiast rozkład $t_7$
+ma ogony wyraźnie lżejsze.
+
+Rozkłady $\alpha$-stabilne zadajemy funkcją charakterystyczną
+z~Definicji~\ref{def:rozklad_stabilny}, przyjmując $m=0$ i~$c=1$. Dla $\alpha<2$
+rozkłady te mają nieskończoną wariancję, a~im mniejsza
+wartość $\alpha$, tym cięższe są ich ogony. Wartość $\alpha=1{,}3$
+odpowiada zatem najcięższym ogonom spośród rozważanych
+rozkładów. Parametr $\beta=0$ daje rozkład symetryczny,
+a~$\beta=0{,}5$ rozkład prawostronnie skośny, o~cięższym prawym
+ogonie. Ponieważ szacujemy kwantyle wysokiego rzędu, skośność ta dotyczy
+bezpośrednio estymowanego ogona.
+
+\begin{table}[H]
+	\centering
+	\caption{Rozkłady generujące dane w~badaniu symulacyjnym.}
+	\label{tab:rozklady_symulacja}
+	\begin{tabular}{cl}
+		\hline
+		Nr & Rozkład \\
+		\hline
+		1 & $t_3$ \\
+		2 & $t_7$ \\
+		3 & $S(1{,}3;\,0;\,0;\,1)$ \\
+		4 & $S(1{,}3;\,0{,}5;\,0;\,1)$ \\
+		5 & $S(1{,}8;\,0;\,0;\,1)$ \\
+		6 & $S(1{,}8;\,0{,}5;\,0;\,1)$ \\
+		\hline
+	\end{tabular}
+\end{table}
+
+Obserwacje z~rozkładu $t$-Studenta generujemy funkcją
+\texttt{rt} z~bazowej wersji środowiska R. Obserwacje
+z~rozkładów $\alpha$-stabilnych generujemy metodą
+Chambersa, Mallowsa i~Stucka \citep{ChambersMallowsStuck1976},
+zaimplementowaną w~funkcji \texttt{rstable} pakietu
+\texttt{stabledist}. Stosujemy przy tym parametryzację
+Samorodnitsky'ego i~Taqqu, która pokrywa się z~funkcją
+charakterystyczną z~Definicji~\ref{def:rozklad_stabilny}.
+
+Kwantyle teoretyczne $Q_F(p)$ rozkładów $t$-Studenta wyznaczamy
+funkcją \texttt{qt}. Dla rozkładów $\alpha$-stabilnych nie są
+one dane jawnym wzorem, dlatego wyznaczamy je numerycznie
+funkcją \texttt{qstable} z~tolerancją $10^{-12}$. Otrzymane
+wartości przedstawiono w~tabeli~\ref{tab:sym_kwantyle}.
+Kwantyle rzędu $0{,}999$ rozkładów $S(1{,}3;\,\beta;\,0;\,1)$
+są kilkakrotnie większe od odpowiadających im kwantyli
+pozostałych rozkładów, co ilustruje ciężkość ich ogonów.
+
+\input{tabele/sym_kwantyle.tex}
+
+\subsection{Estymatory i szczegóły obliczeniowe}\label{sec:szczegoly_obliczeniowe}
+
+W~każdym powtórzeniu wyznaczamy oszacowania czterema
+estymatorami opisanymi w~rozdziale~\ref{sec:metodologia}.
+
+\begin{itemize}
+	\item \textbf{HF} -- estymator z~Definicji~\ref{def:hf} z~parametrami
+	$\alpha=\beta=1/3$, co odpowiada definicji nr~8
+	z~pracy \citet{HyndmanFan1996} i~opcji \texttt{type = 8}
+	funkcji \texttt{quantile}. Estymator stosujemy wyłącznie
+	w~scenariuszach spełniających $p<1-1/n$, czyli równoważnie
+	$n(1-p)>1$. Oznacza to, że oczekiwana liczba obserwacji
+	powyżej szacowanego kwantyla jest większa od jedności.
+	W~rozważanej siatce warunek ten spełniają scenariusze
+	$p=0{,}95$ dla $n\in\{50,100,200\}$ oraz $p=0{,}99$ dla $n=200$.
+	
+	\item \textbf{Hutson} -- estymator z~Definicji~\ref{def:hutson} z~parametrem
+	wygładzania $\widehat\tau_n=s/\sqrt{n}$. Warunek pierwszego rzędu
+	dla zadania minimalizacji~\eqref{eq:hutson} prowadzi do równania
+	\[
+	\frac{1}{n}\sum_{i=1}^{n}
+	\frac{1}{1+\exp\{-(\theta-X_i)/\widehat\tau_n\}}=p,
+	\]
+	którego rozwiązanie wyznaczamy funkcją \texttt{uniroot}
+	z~tolerancją $10^{-10}$ na przedziale
+	$\bigl[X_{(1)}+\widehat\tau_n(\operatorname{logit}p-1),\;
+	X_{(n)}+\widehat\tau_n(\operatorname{logit}p+1)\bigr]$,
+	na którego końcach lewa strona równania jest odpowiednio
+	mniejsza i~większa od $p$.
+	
+	\item \textbf{HD} -- estymator z~Definicji~\ref{def:hd}. Wagi
+	$w_{i,n}(p)$ obliczamy bezpośrednio ze wzoru, korzystając
+	z~dystrybuanty rozkładu beta (funkcja \texttt{pbeta}).
+	
+	\item \textbf{JRS} -- estymator $\hat x^{M}_{p,n}$
+	z~Definicji~\ref{def:jrs} \citep[wzór~(2.7)]{JR2019}, obliczany
+	za pomocą własnej implementacji. Zamiast estymatora
+	kwantyla opartego bezpośrednio na estymatorze dystrybuanty
+	$\widehat F^{JP}_n$ z~pracy Jokiel-Rokity i~Pulita
+	\citep{JR2013} stosujemy jego symetryczną modyfikację,
+	ponieważ estymator oparty na $\widehat F^{JP}_n$ nie ma
+	własności P3, P4 i~P6 \citep[s.~291]{JR2019}.
+\end{itemize}
+
+\subsection{Liczba powtórzeń i miary dokładności}
+
+Dla każdej pary $(F,n)$, czyli dla każdego z~$6\cdot 4=24$
+scenariuszy, generujemy $M=10\,000$ niezależnych prób,
+z~których każda składa się z~$n$ niezależnych obserwacji
+o~dystrybuancie $F$. W~$j$-tym powtórzeniu ziarno generatora
+liczb pseudolosowych ustalamy na $1000+j$. Z~tej samej próby
+wyznaczamy oszacowania wszystkimi estymatorami i~dla wszystkich
+poziomów $p$. Estymatory porównujemy zatem na identycznych
+próbach, co zmniejsza wariancję różnic pomiędzy ich miarami
+dokładności.
+
+Niech $\widehat Q_n^{(j)}(p)$ oznacza oszacowanie
+kwantyla w~$j$-tym powtórzeniu, a~$Q_F(p)$ kwantyl
+teoretyczny rozkładu generującego dane. Dla ustalonych
+$F$, $n$ i~$p$ oznaczamy błąd estymacji przez
+$e_j=\widehat Q_n^{(j)}(p)-Q_F(p)$. Dla każdego
+estymatora obliczamy następujące miary:
+\begin{align*}
+	\widehat{\mathrm{Bias}}
+	&= \frac{1}{M}\sum_{j=1}^{M}e_j, \\
+	\widehat{\mathrm{MSE}}
+	&= \frac{1}{M}\sum_{j=1}^{M}e_j^2, \\
+	\widehat{\mathrm{FMAD}}
+	&= \frac{1}{M}\sum_{j=1}^{M}
+	\bigl|F(\widehat Q_n^{(j)}(p))-p\bigr|, \\
+	\text{Odsetek niedoszacowań}
+	&= \frac{100}{M}\sum_{j=1}^{M}
+	\mathbf{1}_{\{e_j<0\}}\ \%.
+\end{align*}
+W~kryterium Zielińskiego wykorzystujemy teoretyczną dystrybuantę
+$F$ rozkładu generującego dane; dla rozkładów $\alpha$-stabilnych
+jej wartości wyznaczamy numerycznie funkcją \texttt{pstable}.
+Uzupełniająco przedstawiamy rozkład błędów $e_j$ za pomocą
+wykresów pudełkowych dla $n=50$.
+
+Obciążenie empiryczne pokazuje kierunek i~wielkość
+przeciętnego błędu, a~odsetek niedoszacowań wskazuje,
+jak często oszacowanie jest mniejsze od kwantyla
+teoretycznego, czyli jaki jest odsetek prób, w~których
+$Q_F(p)>\widehat Q_n(p)$. W~kontekście VaR niedoszacowanie oznacza
+zaniżenie oceny ryzyka, dlatego miara ta ma znaczenie
+praktyczne. Ponieważ błąd $|F(\widehat Q_n^{(j)}(p))-p|$ jest
+ograniczony, kryterium Zielińskiego można stosować także wtedy,
+gdy teoretyczny MSE estymatora jest nieskończony. Skończona
+wartość empirycznego MSE z~$M$ powtórzeń sama w~sobie nie
+świadczy o~skończoności teoretycznego MSE. Dotyczy to
+w~szczególności rozkładów $\alpha$-stabilnych, dlatego podstawą
+porównania estymatorów jest kryterium Zielińskiego.
+
+Wyniki symulacji same są estymatorami i~obarczone są błędem
+Monte Carlo. Dla miary postaci
+$\widehat\mu=\frac{1}{M}\sum_{j=1}^{M}T_j$ błąd ten
+szacujemy wzorem $\mathrm{MCSE}(\widehat\mu)=s_T/\sqrt{M}$,
+gdzie $s_T$ jest odchyleniem standardowym z~próby
+$T_1,\ldots,T_M$, a~dla odsetka niedoszacowań $\widehat\pi$
+wzorem $\mathrm{MCSE}(\widehat\pi)=\sqrt{\widehat\pi(1-\widehat\pi)/M}$.
+Przy $M=10\,000$ błąd Monte Carlo odsetka niedoszacowań nie
+przekracza $0{,}5$ punktu procentowego, a~błąd Monte Carlo
+wartości $\widehat{\mathrm{FMAD}}$ we wszystkich scenariuszach
+jest mniejszy od $0{,}0005$. Dla rozkładów o~indeksie
+stabilności $\alpha=1{,}3$ błędy Monte Carlo obciążenia i~MSE
+są natomiast duże; przykładowo dla $p=0{,}999$ i~$n=200$
+obciążenie estymatora JRS przy rozkładzie
+$S(1{,}3;\,0;\,0;\,1)$ wynosi $29{,}2$ przy błędzie
+Monte Carlo równym $21{,}0$. W~tych scenariuszach wartości
+obciążenia i~MSE mają charakter wyłącznie orientacyjny.
+
+Obliczenia wykonano w~środowisku R z~wykorzystaniem pakietu
+\texttt{stabledist}. Do wizualizacji wyników użyto pakietu
+\texttt{ggplot2}, a~tabele wygenerowano za pomocą pakietu
+\texttt{knitr}.
+Kod źródłowy symulacji dołączono do pracy.
+
+\subsection{Wyniki}
+
+Wyniki badania przedstawiono na rysunkach
+\ref{fig:sym_fmad}--\ref{fig:sym_bledy_n50} oraz
+w~tabelach \ref{tab:sym_fmad_p095}--\ref{tab:sym_fmad_p0999}.
+Wszystkie rysunki mają ten sam układ: wiersze paneli odpowiadają
+sześciu rozkładom z~tabeli~\ref{tab:rozklady_symulacja}, a~kolumny
+rzędom kwantyla $p=0{,}95$, $0{,}99$ i~$0{,}999$. Estymator HF
+pojawia się tylko w~scenariuszach spełniających $p<1-1/n$.
+Przy każdym rysunku i~każdej tabeli opisujemy najpierw
+widoczne zależności, a~w~osobnym akapicie ich przyczyny.
+
+Większość obserwowanych różnic wynika z~kilku prostych
+własności rozważanych estymatorów. W~dalszej części odwołujemy
+się do nich jako do własności~\ref{wl:1}--\ref{wl:4}.
+
+\begin{enumerate}
+	\item\label{wl:1} \textbf{Ograniczenie przez największą obserwację.}
+	Estymator HD jest kombinacją wypukłą statystyk pozycyjnych
+	(wagi $w_{i,n}(p)$ są nieujemne i~sumują się do jedności),
+	zatem $\widehat Q_{\mathrm{HD}}(p)\leq X_{(n)}$. To samo
+	dotyczy estymatora HF dla $p<1-1/n$. Dla ciągłej
+	dystrybuanty $F$ mamy
+	$\PPP\bigl(X_{(n)}<Q_F(p)\bigr)=p^{\,n}$, więc odsetek
+	niedoszacowań takiego estymatora wynosi co najmniej $p^{\,n}$.
+	Dla $p=0{,}999$ i~$n=20,50,100,200$ ograniczenie to wynosi
+	odpowiednio $98{,}0\%$, $95{,}1\%$, $90{,}5\%$ i~$81{,}9\%$,
+	a~dla $p=0{,}99$ odpowiednio $81{,}8\%$, $60{,}5\%$,
+	$36{,}6\%$ i~$13{,}4\%$. Wartości te nie zależą od rozkładu $F$.
+
+	\item\label{wl:2} \textbf{Ekstrapolacja w~estymatorze JRS.}
+	Z~postaci $\widehat Q^{M}_n$ (Definicja~\ref{def:jrs}) wynika, że
+	estymator JRS przekracza $X_{(n)}$ tylko dla
+	$p>(n-1/3)/n$. Wartość ta przewyższa największą obserwację
+	o~$\bigl(\tfrac12-\tfrac32 n(1-p)\bigr)\bigl(X_{(n)}-X_{(n-1)}\bigr)$,
+	czyli o~co najwyżej połowę odstępu między dwiema największymi
+	obserwacjami. Dla $p\leq(n-1/3)/n$ estymator JRS, podobnie jak
+	HF, interpoluje liniowo pomiędzy sąsiednimi statystykami
+	pozycyjnymi o~numerach bliskich $np$.
+
+	\item\label{wl:3} \textbf{Ekstrapolacja i~parametr wygładzania
+	w~estymatorze Hutsona.}
+	Rozwiązanie równania z~podrozdziału~\ref{sec:szczegoly_obliczeniowe} leży w~przedziale
+	$\bigl[X_{(1)}+\widehat\tau_n(\operatorname{logit}p-1),\;
+	X_{(n)}+\widehat\tau_n(\operatorname{logit}p+1)\bigr]$,
+	więc estymator może przekroczyć $X_{(n)}$, a~zasięg tej
+	ekstrapolacji jest proporcjonalny do
+	$\widehat\tau_n=s/\sqrt{n}$. Odchylenie standardowe $s$ jest
+	wrażliwe na pojedyncze duże obserwacje, dlatego przy rozkładach
+	o~ciężkich ogonach $\widehat\tau_n$ bywa w~części prób bardzo duże.
+
+	\item\label{wl:4} \textbf{Mediana a~średnia ważona.}
+	Estymator HF z~$\alpha=\beta=1/3$ daje w~przybliżeniu
+	medianowo nieobciążone oszacowania kwantyla niezależnie
+	od rozkładu \citep{HyndmanFan1996}, \citep[s.~285]{JR2019}.
+	Estymator HD uśrednia natomiast kilka statystyk pozycyjnych
+	powyżej i~poniżej numeru $np$. W~prawym ogonie odstępy
+	pomiędzy kolejnymi statystykami pozycyjnymi rosną, więc
+	statystyki położone wyżej podnoszą średnią bardziej, niż
+	obniżają ją statystyki położone niżej. W~efekcie estymator HD
+	przesuwa oszacowania w~górę, i~to tym silniej, im cięższy
+	jest ogon.
+\end{enumerate}
+
+%-------------------------------------------------------------
+\subsubsection{Kryterium Zielińskiego}
+
+Punktem odniesienia dla wartości kryterium Zielińskiego może być
+jego przybliżenie asymptotyczne. Jeżeli estymator jest
+asymptotycznie normalny z~wariancją $p(1-p)/[f^2(Q_F(p))\,n]$,
+co dotyczy m.in. estymatora JRS \citep[Wnioski~3.7 i~3.8]{JR2019},
+to z~metody delta wynika, że $\sqrt{n}\,\bigl(F(\widehat Q_n(p))-p\bigr)$
+ma asymptotycznie rozkład $\NNN\bigl(0,p(1-p)\bigr)$, a~zatem
+\[
+\mathrm{FMAD}_F\bigl(\widehat Q_n(p)\bigr)\approx
+\sqrt{\frac{2p(1-p)}{\pi n}}.
+\]
+Wartość ta nie zależy od rozkładu $F$. Dla $n=200$ wynosi
+$0{,}0123$ przy $p=0{,}95$, $0{,}0056$ przy $p=0{,}99$
+oraz $0{,}0018$ przy $p=0{,}999$.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[page=1,width=\linewidth,height=0.72\textheight,keepaspectratio]{sym_wykresy.pdf}
+	\caption{Kryterium Zielińskiego
+		$\widehat{\mathrm{FMAD}}$ dla estymatorów HF, Hutsona, HD
+		i~JRS przy liczebnościach próby $n\in\{20,50,100,200\}$.
+		Wiersze odpowiadają rozkładom z~tabeli~\ref{tab:rozklady_symulacja},
+		kolumny rzędom kwantyla $p$ ($M=10\,000$; obie osie w~skali
+		logarytmicznej; HF tylko dla $p<1-1/n$).}
+	\label{fig:sym_fmad}
+\end{figure}
+
+Rysunek~\ref{fig:sym_fmad} pokazuje, że we wszystkich panelach
+kryterium maleje wraz ze wzrostem $n$. Dla $p=0{,}95$ i~$p=0{,}99$ przy
+$n=200$ wartości wszystkich estymatorów są bliskie przybliżeniu
+asymptotycznemu, a~dla $p=0{,}999$ nawet przy $n=200$ są około
+dwukrotnie większe. Linie estymatorów HF, HD i~JRS mają
+w~kolejnych wierszach niemal ten sam przebieg, natomiast
+położenie linii estymatora Hutsona wyraźnie zmienia się
+pomiędzy rozkładami.
+
+Zgodność z~przybliżeniem asymptotycznym przy $p\leq 0{,}99$
+potwierdza poprawność obliczeń. Przy $p=0{,}999$ i~$n(1-p)<1$
+estymator musi wyjść poza zakres danych, a~asymptotyka opisuje
+zachowanie wokół statystyk pozycyjnych wewnątrz próby, dlatego
+nie oddaje dobrze tej sytuacji. Niezależność wyników HF, HD
+i~JRS od rozkładu wynika z~tego, że zmienne $F(X_{(k)})$ mają
+rozkłady statystyk pozycyjnych z~rozkładu jednostajnego na
+$[0,1]$, niezależne od $F$, a~estymatory te są interpolacjami
+lub średnimi ważonymi statystyk pozycyjnych. Estymator Hutsona
+zależy od próby również poprzez $s$ (własność~\ref{wl:3}), stąd jego
+zależność od rozkładu.
+
+\input{tabele/sym_fmad_p095.tex}
+
+Tabela~\ref{tab:sym_fmad_p095} zawiera wartości kryterium dla
+$p=0{,}95$. Przy $n\leq 100$ najmniejsze wartości kryterium uzyskuje w~niemal wszystkich
+scenariuszach estymator Hutsona, a~przy $n=200$ estymator HD
+(w~części scenariuszy ex aequo z~estymatorem Hutsona po
+zaokrągleniu). Estymatory HF i~JRS dają niemal identyczne wyniki,
+nieco gorsze od pozostałych dwóch. Różnice pomiędzy estymatorami
+przy $n=200$ nie przekraczają $0{,}0015$.
+
+Niewielkie różnice wynikają z~tego, że przy $p=0{,}95$ wszystkie
+estymatory działają wewnątrz próby. Przewagę HD przy dużej próbie
+można wiązać z~uśrednianiem kilku statystyk pozycyjnych, które
+zmniejsza zmienność oszacowania. Zbieżność wyników HF i~JRS
+wynika z~tego, że oba estymatory interpolują pomiędzy tymi samymi
+sąsiednimi statystykami pozycyjnymi (własność~\ref{wl:2}).
+
+\input{tabele/sym_fmad_p099.tex}
+
+Dla $p=0{,}99$ (tabela~\ref{tab:sym_fmad_p099}) przewaga estymatora
+Hutsona przy małych próbach jest znacznie wyraźniejsza. Przy
+$n=20$ wartość kryterium wynosi dla niego od $0{,}0176$ do
+$0{,}0286$, dla estymatora JRS od $0{,}0353$ do $0{,}0367$,
+a~dla estymatora HD od $0{,}0405$ do $0{,}0412$. Przy $n=100$
+wartości wszystkich estymatorów są już zbliżone, a~przy $n=200$
+najmniejsze wartości ponownie uzyskuje estymator HD.
+
+Źródłem tej przewagi jest położenie kwantyla względem próby.
+Przy $n=20$ oczekiwana liczba obserwacji powyżej kwantyla rzędu
+$0{,}99$ wynosi $0{,}2$, więc estymatory ograniczone przez
+$X_{(n)}$ są w~niekorzystnym położeniu (własność~\ref{wl:1}), a~estymator
+Hutsona może wyjść poza próbę (własność~\ref{wl:3}). Wraz ze wzrostem
+$n$ kwantyl przesuwa się do wnętrza próby i~ta przewaga zanika.
+
+\input{tabele/sym_fmad_p0999.tex}
+
+Na najwyższym poziomie, $p=0{,}999$ (tabela~\ref{tab:sym_fmad_p0999}),
+estymator Hutsona
+jest najdokładniejszy w~21 z~24 scenariuszy, a~jego przewaga jest
+największa dla rozkładów o~lżejszych ogonach. Estymator JRS
+osiąga we wszystkich scenariuszach mniejsze wartości kryterium
+niż estymator HD. Przy $n\geq 100$ różnice pomiędzy estymatorami
+JRS i~Hutsona maleją, a~dla rozkładów $S(1{,}3;\,\beta;\,0;\,1)$
+estymator JRS uzyskuje w~trzech scenariuszach najmniejszą wartość
+kryterium.
+
+Taki układ wyników ma proste wyjaśnienie: na tym poziomie
+o~dokładności decyduje zdolność wyjścia poza
+największą obserwację. Estymator HD nie może jej przekroczyć
+(własność~\ref{wl:1}), JRS przekracza ją nieznacznie (własność~\ref{wl:2}),
+a~Hutson na odległość rzędu $\widehat\tau_n$ (własność~\ref{wl:3}). Przewagę
+Hutsona przy lżejszych ogonach można tłumaczyć tym, że $s$ jest
+wtedy stabilne, a~przy cięższych ogonach $\widehat\tau_n$ staje
+się bardziej zmienne.
+
+%-------------------------------------------------------------
+\subsubsection{Odsetek niedoszacowań i obciążenie}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[page=2,width=\linewidth,height=0.72\textheight,keepaspectratio]{sym_wykresy.pdf}
+	\caption{Odsetek niedoszacowań kwantyla
+		teoretycznego dla estymatorów HF, Hutsona, HD i~JRS przy
+		liczebnościach próby $n\in\{20,50,100,200\}$. Wiersze
+		odpowiadają rozkładom z~tabeli~\ref{tab:rozklady_symulacja},
+		kolumny rzędom kwantyla $p$ ($M=10\,000$; oś pozioma
+		w~skali logarytmicznej). Linia pozioma oznacza $50\%$,
+		czyli estymator medianowo nieobciążony.}
+	\label{fig:sym_niedoszacowania}
+\end{figure}
+
+Rysunek~\ref{fig:sym_niedoszacowania} przedstawia odsetek
+niedoszacowań. W~pierwszej kolumnie ($p=0{,}95$) estymatory HF i~JRS leżą blisko linii $50\%$: odsetek
+niedoszacowań wynosi dla nich od $47\%$ do $52{,}5\%$ niezależnie
+od rozkładu i~liczebności próby. Dla estymatora HD odsetek spada
+przy $n=50$ do $30$--$40\%$, a~dla estymatora Hutsona przy
+rozkładach $S(1{,}3;\,\beta;\,0;\,1)$ pozostaje na poziomie
+około $37$--$45\%$ również przy $n=200$. W~drugiej kolumnie
+($p=0{,}99$) przy $n=20$ wszystkie estymatory zaniżają kwantyl
+w~$67$--$84\%$ powtórzeń, przy czym najrzadziej estymator
+Hutsona; przy $n=200$ estymator HD przeszacowuje kwantyl
+(odsetek niedoszacowań $32$--$39\%$). W~trzeciej kolumnie
+($p=0{,}999$) odsetek wynosi od $91\%$ do $98\%$ przy $n=20$
+i~od $77\%$ do $83\%$ przy $n=200$; najmniejsze wartości przy
+$n\geq 50$ uzyskuje estymator JRS, a~największe estymator HD.
+
+Wyniki HF i~JRS przy $p=0{,}95$ są zgodne z~przybliżoną medianową
+nieobciążonością estymatora HF (własność~\ref{wl:4}); JRS zachowuje się
+podobnie, bo interpoluje pomiędzy tymi samymi statystykami
+pozycyjnymi. Częstsze przeszacowanie przez HD wynika
+z~uśredniania statystyk pozycyjnych w~prawym ogonie (własność~\ref{wl:4}),
+a~przez estymator Hutsona z~dużych wartości $\widehat\tau_n$ przy
+ciężkich ogonach (własność~\ref{wl:3}). Przy $p=0{,}999$ krzywa estymatora
+HD praktycznie pokrywa się z~ograniczeniem $p^{\,n}$
+z~własności~\ref{wl:1} ($98{,}0\%$ przy $n=20$, $81{,}9\%$ przy $n=200$),
+a~przy $p=0{,}99$ i~$n=20$ jest bliska wartości
+$p^{\,n}=81{,}8\%$: niedoszacowanie jest wymuszone tym, że HD
+nie przekracza największej obserwacji. JRS i~Hutson mogą ją
+przekroczyć, dlatego zaniżają kwantyl rzadziej, choć w~przypadku
+JRS tylko nieznacznie (własność~\ref{wl:2}). W~kontekście VaR oznacza to,
+że przy $n(1-p)<1$ żaden z~rozważanych estymatorów
+nieparametrycznych nie zapewnia zadowalającej ochrony przed
+zaniżeniem miary ryzyka.
+
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[page=3,width=\linewidth,height=0.72\textheight,keepaspectratio]{sym_wykresy.pdf}
+	\caption{Obciążenie empiryczne estymatorów HF,
+		Hutsona, HD i~JRS przy liczebnościach próby
+		$n\in\{20,50,100,200\}$. Wiersze odpowiadają rozkładom
+		z~tabeli~\ref{tab:rozklady_symulacja}, kolumny rzędom
+		kwantyla $p$ ($M=10\,000$; oś pozioma w~skali
+		logarytmicznej; skale osi pionowych dobrane osobno dla
+		każdego panelu).}
+	\label{fig:sym_obciazenie}
+\end{figure}
+
+Obciążenie empiryczne przedstawiono na
+rysunku~\ref{fig:sym_obciazenie}. W~pierwszej kolumnie
+($p=0{,}95$) obciążenie wszystkich estymatorów maleje wraz z~$n$,
+a~największe wartości dodatnie przyjmuje dla estymatorów HD
+i~Hutsona. Przy rozkładzie $S(1{,}3;\,0;\,0;\,1)$ i~$n=200$
+obciążenie estymatora Hutsona wynosi $1{,}42$, a~estymatorów HF
+i~JRS odpowiednio $0{,}15$ i~$0{,}11$. W~trzeciej kolumnie
+($p=0{,}999$) obciążenie jest ujemne i~duże w~stosunku do
+szacowanego kwantyla; przy $n=20$ wynosi od $-1{,}4$ do $-2{,}5$
+dla rozkładu $t_7$ oraz od $-73{,}7$ do $-79{,}9$ dla rozkładu
+$S(1{,}3;\,0{,}5;\,0;\,1)$. Dla rozkładów
+$S(1{,}3;\,\beta;\,0;\,1)$ przy $n=200$ obciążenie staje się
+dodatnie, choć mediana błędu pozostaje wyraźnie ujemna (dla
+rozkładu $S(1{,}3;\,0;\,0;\,1)$ od $-44{,}6$ do $-41{,}7$
+w~zależności od estymatora).
+
+Duże dodatnie obciążenie estymatora Hutsona przy $p=0{,}95$
+wynika z~parametru $\widehat\tau_n=s/\sqrt{n}$, który dla rozkładów
+o~nieskończonej wariancji przyjmuje w~części prób bardzo duże
+wartości i~przesuwa oszacowanie w~górę (własność~\ref{wl:3}). Ujemne
+obciążenie przy $p=0{,}999$ jest bezpośrednią konsekwencją
+własności~\ref{wl:1}: w~typowej próbie kwantyl teoretyczny leży powyżej
+największej obserwacji. Dodatnia średnia przy ujemnej medianie
+oznacza, że wynik dominują pojedyncze, bardzo duże oszacowania,
+więc przy tak ciężkich ogonach obciążenie średnie nie jest
+miarodajne.
+
+%-------------------------------------------------------------
+\subsubsection{Błąd średniokwadratowy}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[page=4,width=\linewidth,height=0.72\textheight,keepaspectratio]{sym_wykresy.pdf}
+	\caption{Empiryczny błąd średniokwadratowy
+		estymatorów HF, Hutsona, HD i~JRS przy liczebnościach
+		próby $n\in\{20,50,100,200\}$. Wiersze odpowiadają
+		rozkładom z~tabeli~\ref{tab:rozklady_symulacja}, kolumny
+		rzędom kwantyla $p$ ($M=10\,000$; obie osie w~skali
+		logarytmicznej).}
+	\label{fig:sym_mse}
+\end{figure}
+
+Na rysunku~\ref{fig:sym_mse} przedstawiono empiryczny MSE.
+W~pierwszej kolumnie ($p=0{,}95$) dla
+rozkładów $t$-Studenta MSE wszystkich estymatorów jest zbliżony
+i~maleje wraz z~$n$. Dla rozkładów $\alpha$-stabilnych MSE
+estymatorów HD i~Hutsona jest wyraźnie większy niż HF i~JRS,
+a~przy $\alpha=1{,}3$ różnica sięga kilku rzędów wielkości; przy
+rozkładzie $S(1{,}3;\,0;\,0;\,1)$ i~$n=50$ wynosi on $842$ dla HD,
+$412$ dla estymatora Hutsona oraz około $8{,}4$ dla HF i~JRS.
+Dla estymatora Hutsona MSE przy rozkładach $\alpha$-stabilnych
+wzrasta przy przejściu od $n=100$ do $n=200$. W~trzeciej kolumnie
+($p=0{,}999$) MSE wszystkich estymatorów przy rozkładach
+$\alpha$-stabilnych rośnie wraz z~$n$, a~w~drugiej ($p=0{,}99$)
+rośnie przy przejściu od $n=20$ do $n=50$, natomiast przy $n=200$
+maleje o~jeden do dwóch rzędów wielkości dla estymatorów Hutsona
+i~JRS, a~dla HD rośnie nadal. Dla rozkładu $t_3$ i~$p=0{,}999$
+MSE estymatora JRS przy $n\geq 50$ pozostaje na poziomie około
+$41$, a~dla HD i~Hutsona przy $n=200$ wynosi około $31$--$33$.
+
+Różnice te mają prostą przyczynę. Estymatory HF i~JRS korzystają przy $p=0{,}95$ i~$n\geq 50$
+tylko ze statystyk pozycyjnych o~numerach bliskich $np$, leżących
+poniżej kilku największych obserwacji. Estymator HD przypisuje
+dodatnią wagę także $X_{(n)}$, a~dla $\alpha<2$ największa
+obserwacja nie ma skończonej wariancji; estymator Hutsona zależy
+z~kolei od $s$ (własność~\ref{wl:3}). Stąd wrażliwość obu tych
+estymatorów na pojedyncze bardzo duże obserwacje. Przy $p=0{,}999$
+wszystkie estymatory opierają się na największej obserwacji lub
+ekstrapolacji poza nią, a~prawdopodobieństwo wylosowania bardzo
+dużej wartości rośnie z~$n$, co tłumaczy wzrost MSE. Przy
+$p=0{,}99$ i~$n=200$ estymator JRS nie korzysta już
+z~największej obserwacji, a~HD nadal przypisuje jej dodatnią
+wagę. Z~tych powodów MSE w~scenariuszach z~rozkładami
+$\alpha$-stabilnymi nie może stanowić podstawy porównania
+estymatorów. Większy MSE estymatora JRS dla $t_3$ wynika z~tego,
+że jego ekstrapolacja jest proporcjonalna do losowego odstępu
+$X_{(n)}-X_{(n-1)}$ (własność~\ref{wl:2}), który przy ciężkim ogonie ma
+duży rozrzut; mniejszy odsetek niedoszacowań jest więc okupiony
+większą zmiennością oszacowań.
+
+%-------------------------------------------------------------
+\subsubsection{Rozkład błędów estymacji}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[page=5,width=\linewidth,height=0.72\textheight,keepaspectratio]{sym_wykresy.pdf}
+	\caption{Rozkład błędów $\widehat Q_n(p)-Q_F(p)$
+		estymatorów HF, Hutsona, HD i~JRS przy liczebności próby
+		$n=50$. Wiersze odpowiadają rozkładom
+		z~tabeli~\ref{tab:rozklady_symulacja}, kolumny rzędom
+		kwantyla $p$ ($M=10\,000$). Wąsy sięgają do najdalszej
+		obserwacji odległej od kwartyla o~co najwyżej $1{,}5$
+		rozstępu międzykwartylowego; obserwacji odstających nie
+		zaznaczono.}
+	\label{fig:sym_bledy_n50}
+\end{figure}
+
+Rysunek~\ref{fig:sym_bledy_n50} przedstawia rozkład błędów
+estymacji dla $n=50$. W~pierwszej kolumnie ($p=0{,}95$) mediana błędu estymatorów HF i~JRS jest bliska zeru
+dla wszystkich rozkładów, a~estymatora Hutsona dla rozkładów
+$t$-Studenta. Dla estymatora HD mediana błędu jest dodatnia,
+a~przy rozkładach $\alpha$-stabilnych rozstęp międzykwartylowy
+jego błędów jest największy. W~drugiej kolumnie ($p=0{,}99$)
+mediana błędu wszystkich estymatorów jest ujemna, a~rozkład
+błędów prawostronnie skośny. W~trzeciej kolumnie ($p=0{,}999$)
+pudełka wszystkich estymatorów leżą w~całości poniżej zera;
+estymator JRS ma najdłuższy górny wąs, a~mediana błędu
+estymatora HD jest najniższa.
+
+Obraz ten jest spójny z~wcześniejszymi wynikami: mediany bliskie zeru odpowiadają odsetkowi
+niedoszacowań bliskiemu $50\%$
+(rysunek~\ref{fig:sym_niedoszacowania}), a~dodatnia mediana HD
+wynika z~własności~\ref{wl:4}. Skośność błędów przy $p=0{,}99$ bierze się
+z~tego, że przy $n(1-p)=0{,}5$ oszacowania opierają się na kilku
+największych obserwacjach, których rozkład ma ciężki prawy ogon.
+Przy $p=0{,}999$ położenie pudełek poniżej zera wynika
+z~własności~\ref{wl:1}. Długi górny wąs estymatora JRS jest skutkiem
+dodawania do $X_{(n)}$ wielokrotności odstępu
+$X_{(n)}-X_{(n-1)}$ (własność~\ref{wl:2}), a~najniższa mediana HD tego,
+że jest on średnią ważoną obejmującą także statystyki położone
+poniżej $X_{(n)}$.
+
+%-------------------------------------------------------------
+\subsection{Wnioski z badania symulacyjnego}
+
+Przeprowadzone badanie pozwala sformułować następujące wnioski.
+
+\begin{enumerate}
+	\item Żaden z rozważanych estymatorów nie jest najlepszy we
+	wszystkich scenariuszach. Ranking estymatorów zależy od
+	rzędu kwantyla, liczebności próby, rozkładu generującego dane
+	oraz przyjętego kryterium, co jest zgodne z~wnioskami
+	\citet{JR2019}.
+
+	\item Kluczową wielkością jest $n(1-p)$. Gdy $n(1-p)<1$,
+	kwantyl teoretyczny w~typowej próbie leży powyżej
+	największej obserwacji, a~estymatory, które nie mogą jej
+	przekroczyć (HD, HF), zaniżają kwantyl z~prawdopodobieństwem
+	co najmniej $p^{\,n}$ (rysunek~\ref{fig:sym_niedoszacowania}).
+
+	\item Według kryterium Zielińskiego estymator Hutsona jest
+	najdokładniejszy dla małych prób i~wysokich rzędów kwantyla,
+	w~szczególności dla $p=0{,}999$
+	(tabele~\ref{tab:sym_fmad_p099} i~\ref{tab:sym_fmad_p0999}),
+	ponieważ może ekstrapolować poza próbę. Ta sama zależność
+	od $s$ sprawia jednak, że przy rozkładach o~nieskończonej
+	wariancji przeszacowuje on kwantyl rzędu $0{,}95$ i~ma duży
+	empiryczny MSE (rysunki~\ref{fig:sym_obciazenie}
+	i~\ref{fig:sym_mse}).
+
+	\item Estymator HD jest najdokładniejszy według kryterium
+	Zielińskiego przy $n=200$ i~$p\in\{0{,}95;\,0{,}99\}$,
+	natomiast przy małych próbach i~wysokich rzędach kwantyla
+	jest najmniej dokładny. Uśrednianie statystyk pozycyjnych
+	zmniejsza zmienność, ale w~prawym ogonie przesuwa oszacowania
+	w~górę, a~dodatnia waga największej obserwacji czyni go
+	najbardziej wrażliwym na ciężkie ogony.
+
+	\item Estymatory HF i~JRS dają dla $p=0{,}95$ niemal
+	identyczne, w~przybliżeniu medianowo nieobciążone
+	oszacowania, a~przy rozkładach $\alpha$-stabilnych i~tym
+	poziomie mają najmniejszy empiryczny MSE, ponieważ przy
+	$n\geq 50$ nie korzystają z~największych obserwacji. Dla
+	$p=0{,}999$ estymator JRS najrzadziej zaniża kwantyl dzięki
+	ekstrapolacji poza $X_{(n)}$, co jest okupione większym
+	rozrzutem oszacowań.
+
+	\item W~analizie danych rzeczywistych, gdzie $n(1-p)\approx 4$
+	dla $p=0{,}999$, należy oczekiwać większej zgodności
+	i~dokładności oszacowań niż w~symulacjach z~$n\leq 200$,
+	przy czym oszacowania VaR na tym poziomie należy
+	interpretować z~ostrożnością.
+\end{enumerate}
+
+\clearpage
+
+\section{Analiza rzeczywistych zbiorów danych}\label{sec:dane}
+\subsection{Opis danych}
+
+Podstawą analizy są dzienne notowania trzech indeksów giełdowych z~różnych rynków akcji: WIG20 z~Polski, S\&P~500 ze Stanów Zjednoczonych oraz Nikkei~225 z~Japonii. Dla każdego indeksu uwzględniono sesje przypadające na okres od 1~stycznia 2010~r. do 31~grudnia 2025~r.
+
+\begin{itemize}
+\item \textbf{WIG20} obejmuje akcje 20 największych i~najbardziej płynnych spółek notowanych na Głównym Rynku Giełdy Papierów Wartościowych w~Warszawie. W~skład indeksu wchodzą między innymi takie spółki jak PKO Bank Polski, Orlen i~KGHM Polska Miedź.\footnote{%
+	\href{https://biznes.pap.pl/download/attachment/51048493/DOC.20250306.51048493.2025_03_06_3_Portfele_WIG20_mWIG40_sWIG80_WIG30_\%28GR\%29.pdf}
+	{GPW Benchmark, skład portfela WIG20 po rewizji w~marcu 2025~r.}}
+
+\item \textbf{S\&P~500} obejmuje 500 dużych amerykańskich spółek, których akcje są notowane na giełdach w~Stanach Zjednoczonych, między innymi na New York Stock Exchange (NYSE) i~Nasdaq. Do spółek należących do indeksu zaliczają się Apple, Microsoft i~Amazon.\footnote{%
+	\href{https://www.spglobal.com/spdji/en/indices/equity/sp-500/}
+	{S\&P Dow Jones Indices, opis i~skład indeksu S\&P~500}.}
+
+\item \textbf{Nikkei~225} skupia akcje 225 spółek notowanych w~segmencie Prime Market giełdy w~Tokio (Tokyo Stock Exchange). Jest to indeks ważony cenami akcji. W~jego skład wchodzą między innymi Toyota Motor, Sony Group i~Nintendo.\footnote{%
+	\href{https://indexes.nikkei.co.jp/en/nkave/index/profile}
+	{Nikkei Inc., opis indeksu Nikkei~225}
+	oraz \href{https://indexes.nikkei.co.jp/en/nkave/index/component}
+	{lista spółek wchodzących w~jego skład}.}
+\end{itemize}
+
+Notowania indeksów \href{https://stooq.pl/q/d/?s=wig20}{WIG20} i~\href{https://stooq.pl/q/d/?s=\%5Enkx}{Nikkei~225}
+pochodzą z~serwisu Stooq, który udostępnia dane historyczne
+z~rynków finansowych na całym świecie. Źródłem notowań indeksu \href{https://www.investing.com/indices/us-spx-500-historical-data}
+{S\&P~500} jest serwis Investing.com.
+
+Każdy wiersz odpowiada jednej sesji giełdowej i~zawiera jej datę, poziomy indeksu na otwarciu i~na zamknięciu oraz najwyższy i~najniższy poziom indeksu w~trakcie sesji. Zbiory danych WIG20 i Nikkei~225 zawierają kolumnę wolumenu. Dane dla indeksu S\&P~500 obejmują dodatkowo procentową zmianę względem zamknięcia poprzedniej sesji.
+
+Do obliczenia stóp zwrotu wykorzystano datę sesji i~poziom zamknięcia indeksu. Jeżeli $P_t$ i~$P_{t-1}$ oznaczają poziomy zamknięcia tego samego indeksu w~dwóch kolejnych sesjach, to logarytmiczna stopa zwrotu za sesję $t$ wynosi
+\[
+r_t = \log\left(\frac{P_t}{P_{t-1}}\right).
+\]
+Pierwszą stopę zwrotu w~2010~r. obliczono względem zamknięcia z~ostatniej sesji 2009~r. Na potrzeby analizy VaR przyjęto $L_t=-r_t$, tak aby spadkowi indeksu odpowiadała dodatnia wartość straty.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Zakres danych i~liczba dziennych stóp zwrotu
+		dla poszczególnych indeksów}
+	\label{tab:liczebnosci_indeksow}
+	\begin{tabular}{lccr}
+		\hline
+		Indeks & Pierwsza sesja & Ostatnia sesja & Liczba obserwacji \\
+		\hline
+		WIG20      & 04.01.2010 & 30.12.2025 & 3\,998 \\
+		S\&P~500   & 04.01.2010 & 31.12.2025 & 4\,024 \\
+		Nikkei~225 & 04.01.2010 & 30.12.2025 & 3\,915 \\
+		\hline
+	\end{tabular}
+\end{table}
+W~tabeli~\ref{tab:liczebnosci_indeksow} podano liczbę dziennych stóp zwrotu dla każdego indeksu. Okres analizy jest ten sam dla wszystkich trzech indeksów, ale giełdy mają różne dni wolne od handlu, więc w~tym okresie odbyła się na nich różna liczba sesji.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=1.0\linewidth]{poziomy_indeksow.pdf}
+	\caption{Poziomy indeksów giełdowych w~latach 2010--2025
+		(pierwsza sesja 2010~r. = 100)}
+	\label{fig:poziomy_indeksow}
+\end{figure}
+
+Na rysunku~\ref{fig:poziomy_indeksow} przedstawiono dzienne poziomy zamknięcia indeksów WIG20, S\&P~500 i~Nikkei~225 w~latach 2010--2025.
+Aby porównać ich zmiany na jednej skali, dla każdego indeksu
+przyjęto poziom zamknięcia z~pierwszej sesji 2010~r. za 100.
+Wartość przedstawioną na wykresie obliczono ze wzoru
+\[
+I_t = 100 \cdot \frac{P_t}{P_{t_0}},
+\]
+gdzie $P_t$ oznacza poziom zamknięcia indeksu w~sesji $t$,
+a~$P_{t_0}$ jego poziom zamknięcia w~pierwszej sesji 2010~r.
+W~całym badanym okresie największy wzrost odnotował S\&P~500.
+Pod koniec 2025~r. jego poziom był ponad sześciokrotnie wyższy od poziomu z~pierwszej sesji 2010~r. Nikkei~225 zakończył badany okres na poziomie około 4{,}7 razy wyższym od wartości początkowej. WIG20 przez znaczną część okresu poruszał się w~pobliżu poziomu odniesienia, a~w~ostatniej sesji znalazł się około 30\% powyżej
+wartości z~pierwszej sesji 2010~r.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=1.0\linewidth]{stopy_zwrotu.pdf}
+	\caption{Dzienne logarytmiczne stopy zwrotu indeksów
+		w~latach 2010--2025 (w~procentach)}
+	\label{fig:stopy_zwrotu}
+\end{figure}
+
+Na rysunku~\ref{fig:stopy_zwrotu} przedstawiono dzienne logarytmiczne stopy zwrotu trzech indeksów, wyrażone w~procentach.  Wartości poniżej zera oznaczają spadek indeksu względem zamknięcia poprzedniej sesji.
+
+Na wszystkich trzech rynkach okresy niewielkich wahań
+przeplatały się z~okresami, w~których duże zmiany
+występowały w~kolejnych sesjach. Wzrost zmienności wspólny dla trzech indeksów był szczególnie widoczny w~marcu 2020~r., na początku
+pandemii COVID-19.
+
+W~przypadku WIG20 jeden z~największych spadków odnotowano w~lutym 2022~r., po rozpoczęciu inwazji Rosji na Ukrainę. Dla S\&P~500 wyróżnia się silny wzrost w~kwietniu 2025~r., po ogłoszeniu czasowego zawieszenia części amerykańskich ceł. Duże spadki Nikkei~225 odnotowano w~marcu 2011~r. po trzęsieniu ziemi i~tsunami w~Japonii, a~także w~sierpniu 2024~r.
+
+Największe spadki indeksów odpowiadają największym
+dziennym stratom, które tworzą prawy ogon rozkładu.
+To w~tym ogonie znajdują się skrajne kwantyle.
+
+\subsection{Opis analizy}
+
+W~części empirycznej porównano oszacowania kwantyli wysokiego rzędu uzyskane za pomocą estymatorów Hyndmana--Fan, Hutsona, Harrella--Davisa oraz Jokiel-Rokity i~Siedlaczek. Dla każdego indeksu rozważono poziomy $p=0{,}95$, $0{,}99$ i~$0{,}999$,
+takie same jak w~badaniu symulacyjnym. Porównano rozpiętość oszacowań oraz sprawdzono, które estymatory dają najwyższe i~najniższe wyniki.
+
+Estymatory zastosowano najpierw bezpośrednio do dziennych strat z~całego badanego okresu. Uzyskane oszacowania kwantyli odpowiadają jednodniowemu bezwarunkowemu VaR.
+
+Następnie do szeregu dziennych stóp zwrotu każdego indeksu dopasowano osobny model GARCH(1,1). Te same estymatory zastosowano do standaryzowanych reszt modelu ze zmienionym znakiem. Oszacowane kwantyle przeliczono na skalę dziennych strat z~wykorzystaniem warunkowej średniej i~warunkowego odchylenia standardowego. W~ten sposób wyznaczono przebiegi
+warunkowego VaR w~badanym okresie oraz prognozę na pierwszą sesję 2026~r.
+
+
+
+\subsection{Bezwarunkowy VaR}
+
+Oszacowania bezwarunkowego VaR dla poszczególnych indeksów
+przedstawiono w~tabelach~\ref{tab:var_wig20},
+\ref{tab:var_sp500} i~\ref{tab:var_nikkei}.
+Wyniki wyrażono w~procentach na skali logarytmicznej.
+
+\input{tabele/var_wig20.tex}
+
+Dla WIG20 estymator Harrella--Davisa dał najwyższe
+oszacowania VaR na wszystkich trzech poziomach.
+Najniższe wartości uzyskano za pomocą estymatora
+Jokiel-Rokity i~Siedlaczek, którego wynik przy
+$p=0{,}95$ po zaokrągleniu pokrywa się z~wynikiem
+estymatora Hyndmana--Fan. Przy $p=0{,}99$ szczególnie
+zbliżone były oszacowania Hyndmana--Fan i~Hutsona
+($3{,}378\%$ i~$3{,}376\%$). Przy $p=0{,}999$ wyniki
+Hyndmana--Fan i~Jokiel-Rokity i~Siedlaczek były
+najbliższe, a~różnica między nimi wyniosła $0{,}161$
+punktu procentowego.
+
+Największą rozpiętość między poziomami $0{,}95$
+i~$0{,}999$ uzyskano dla estymatora Harrella--Davisa
+($5{,}683$ punktu procentowego), a~najmniejszą dla
+estymatora Jokiel-Rokity i~Siedlaczek
+($5{,}050$ punktu procentowego).
+
+\input{tabele/var_sp500.tex}
+
+Dla S\&P~500  estymator Harrella--Davisa dał najwyższe oszacowania przy $p=0{,}95$ i~$p=0{,}999$, a~przy $p=0{,}99$ jego wynik był najniższy. Na poziomie $0{,}99$ najwyższe oszacowanie dał estymator Hyndmana--Fan. Przy $p=0{,}999$ najniższy wynik uzyskano za pomocą estymatora Hutsona ($6{,}225\%$). Na każdym z~trzech poziomów najbliższe sobie były wyniki estymatora Hyndmana--Fan oraz estymatora Jokiel-Rokity i~Siedlaczek. Przy $p=0{,}999$ wyniosły one odpowiednio $6{,}632\%$ i~$6{,}517\%$.
+
+Największą rozpiętość między poziomami $0{,}95$
+i~$0{,}999$ odnotowano dla estymatora Harrella--Davisa
+($5{,}424$ punktu procentowego), a~najmniejszą dla
+estymatora Hutsona ($4{,}560$ punktu procentowego).
+
+\input{tabele/var_nikkei.tex}
+
+Dla Nikkei~225 estymator Hyndmana--Fan dał najwyższe oszacowania przy $p=0{,}95$ i~$p=0{,}99$. Przy
+$p=0{,}999$ najwyższy wynik uzyskano za pomocą
+estymatora Harrella--Davisa ($8{,}135\%$), a~najniższy
+za pomocą estymatora Jokiel-Rokity i~Siedlaczek
+($7{,}906\%$). Oszacowanie Hutsona ($8{,}099\%$)
+było bliskie wynikowi Harrella--Davisa. Różnica
+między nimi wyniosła $0{,}036$ punktu procentowego.
+
+Największą rozpiętość między poziomami $0{,}95$
+i~$0{,}999$ uzyskano dla estymatora Harrella--Davisa
+($6{,}043$ punktu procentowego), a~najmniejszą dla
+estymatora Jokiel-Rokity i~Siedlaczek
+($5{,}812$ punktu procentowego).
+
+Estymator Harrella--Davisa dał najwyższe oszacowanie
+przy $p=0{,}999$ i~największą rozpiętość między
+poziomami $0{,}95$ i~$0{,}999$ dla wszystkich trzech
+indeksów. Przy niższych poziomach jego pozycja względem
+pozostałych estymatorów zależała od analizowanej próby.
+
+\subsection{Warunkowy VaR}
+\subsubsection{Dopasowanie modeli GARCH}
+Ze względu na zaobserwowane na rysunku~\ref{fig:stopy_zwrotu}
+występowanie okresów podwyższonej i~obniżonej zmienności
+do szeregu dziennych logarytmicznych stóp zwrotu każdego
+z~indeksów dopasowano model GARCH(1,1). Przyjęto stałą
+średnią warunkową, tj. $\mu_t=\mu$.
+
+W modelu GARCH(1,1) wariancja warunkowa w~danej sesji
+zależy od kwadratu składnika losowego oraz wariancji
+warunkowej z~poprzedniej sesji. Oznacza to, że w~modelu
+uwzględniono opóźnienie o~jedną sesję dla obu składników.
+
+Do oszacowania parametrów modeli GARCH wykorzystano funkcję wiarygodności opartą na rozkładzie normalnym. Kwantyle wyznaczono nieparametrycznie na podstawie standaryzowanych reszt ze zmienionym znakiem.
+
+\begin{table}[H]
+	\centering
+	\caption{Oszacowania parametrów modeli GARCH(1,1).}
+	\label{tab:parametry_garch}
+	\begin{tabular}{lccccc}
+		\hline
+		Indeks & $\hat{\mu}$ & $\hat{\omega}$
+		& $\hat{a}_1$ & $\hat{b}_1$
+		& $\hat{a}_1+\hat{b}_1$ \\
+		\hline
+		WIG20      & 0,0231 & 0,0372 & 0,0684 & 0,9095 & 0,9779 \\
+		S\&P 500   & 0,0789 & 0,0378 & 0,1613 & 0,8061 & 0,9674 \\
+		Nikkei 225 & 0,0731 & 0,1023 & 0,1428 & 0,8016 & 0,9444 \\
+		\hline
+	\end{tabular}
+\end{table}
+
+Największe oszacowanie parametru $a_1$ uzyskano dla S\&P~500. Oznacza to, że wzrost kwadratu składnika losowego o tę samą wartość najsilniej podnosi wariancję warunkową następnej sesji w modelu dopasowanym do tego indeksu. Dla indeksu WIG20 uzyskano natomiast największą wartość parametru $b_1$, odpowiadającego za wpływ wariancji warunkowej
+z~poprzedniej sesji.
+
+We wszystkich trzech przypadkach suma oszacowanych
+parametrów $a_1$ i~$b_1$ jest mniejsza od jedności,
+a~zatem spełniony jest warunek istnienia skończonej
+wariancji bezwarunkowej. Największą wartość tej sumy uzyskano
+dla indeksu WIG20, co oznacza, że wpływ szoków na
+zmienność utrzymuje się w~jego przypadku najdłużej.
+Najmniejszą trwałością zmienności charakteryzuje się
+model dopasowany do indeksu Nikkei~225.
+
+\subsubsection{Diagnostyka modeli GARCH}
+
+
+
+\begin{table}[H]
+	\centering
+	\caption{Wartości $p$ testów diagnostycznych dla
+		modeli GARCH(1,1).}
+	\label{tab:diagnostyka_garch}
+	\begin{tabular}{lcccc}
+		\hline
+		Test & Opóźnienie & WIG20 & S\&P 500 & Nikkei 225 \\
+		\hline
+		Ljunga--Boxa ($\hat{Z}_t$)
+		& 1 & 0,1910 & 0,1667 & 0,6930 \\
+		& 2 & 0,0774 & 0,2770 & 0,4049 \\
+		& 5 & 0,0988 & 0,2538 & 0,5057 \\
+		\hline
+		Ljunga--Boxa ($\hat{Z}_t^2$)
+		& 1 & 0,1635 & 0,8969 & \textbf{0,0086} \\
+		& 5 & 0,1105 & 0,5103 & \textbf{0,0094} \\
+		& 9 & 0,2288 & 0,5505 & \textbf{0,0202} \\
+		\hline
+	\end{tabular}
+\end{table}
+
+Za pomocą ważonego testu Ljunga--Boxa sprawdzono, czy po dopasowaniu
+modeli GARCH(1,1) w~standaryzowanych resztach pozostała autokorelacja.
+Na poziomie istotności $0{,}05$ test nie wykazał autokorelacji
+samych reszt dla żadnego z~trzech indeksów przy badanych
+opóźnieniach (1, 2 i~5).
+
+Test zastosowano także do kwadratów reszt, aby sprawdzić, czy
+wielkość odchyleń nadal zależy od tego, co działo się we
+wcześniejszych sesjach. Dla WIG20 i~S\&P~500 nie wykryto takiej
+zależności przy badanych opóźnieniach (1, 5 i~9). Dla Nikkei~225
+hipotezę o~braku autokorelacji kwadratów reszt odrzucono przy
+każdym z~tych opóźnień. Sugeruje to, że model GARCH(1,1) tylko
+częściowo uchwycił zmiany zmienności tego indeksu w~czasie.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=1.0\linewidth]{acf_garch.pdf}
+	\caption{Funkcje autokorelacji standaryzowanych reszt
+		i~ich kwadratów dla dopasowanych modeli GARCH(1,1).}
+	\label{fig:acf_garch}
+\end{figure}
+
+Każdy słupek na rysunku~\ref{fig:acf_garch} pokazuje, jak silnie wartości szeregu z~dwóch sesji są ze sobą skorelowane przy danym odstępie między sesjami. Po lewej stronie przedstawiono autokorelacje standaryzowanych reszt, a~po prawej ich kwadratów.
+Przerywane linie wyznaczają orientacyjne granice
+$\pm 1{,}96/\sqrt{n}$ dla pojedynczych opóźnień.
+
+Większość słupków mieści się między tymi granicami. Dla Nikkei~225 najwyższą dodatnią autokorelację kwadratów reszt zaobserwowano przy opóźnieniu o~jedną sesję. Oznacza to, że nawet po uwzględnieniu zmienności oszacowanej przez model GARCH większym
+odchyleniom w~jednej sesji częściej towarzyszyły większe odchylenia w~następnej.
+
+\subsubsection{Zmienność warunkowa}
+
+Na podstawie dopasowanych modeli GARCH(1,1) wyznaczono
+oszacowania warunkowego odchylenia standardowego
+$\hat{\sigma}_t$ dla poszczególnych sesji giełdowych.
+W~odróżnieniu od odchylenia standardowego obliczonego
+dla całej próby wielkość ta zmienia się w~czasie,
+odzwierciedlając zmiany poziomu zmienności stóp zwrotu.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=1.0\linewidth]{zmiennosc_warunkowa.pdf}
+	\caption{Oszacowania warunkowego odchylenia
+		standardowego stóp zwrotu indeksów w~latach
+		2010--2025 (w~procentach).}
+	\label{fig:zmiennosc_warunkowa}
+\end{figure}
+
+Okresy podwyższonej zmienności warunkowej na rysunku~\ref{fig:zmiennosc_warunkowa} odpowiadają okresom, w~których na wykresie dziennych stóp zwrotu (rysunek~\ref{fig:stopy_zwrotu}) widać szczególnie duże wahania. Najwyraźniej widać to w~marcu
+2020~r., kiedy oszacowana zmienność wzrosła dla wszystkich trzech indeksów. Podobną zbieżność widać dla WIG20 w~lutym 2022~r. oraz dla Nikkei~225 w~sierpniu 2024~r.
+
+\begin{table}[H]
+	\centering
+	\caption{Statystyki opisowe oszacowanego warunkowego
+		odchylenia standardowego (w~procentach).}
+	\label{tab:statystyki_sigma}
+	\begin{tabular}{lrrrrc}
+		\hline
+		Indeks & Minimum & Średnia & Mediana & Maksimum
+		& Data maksimum \\
+		\hline
+		WIG20      & 0,788 & 1,256 & 1,164 & 4,864 & 13.03.2020 \\
+		S\&P 500   & 0,460 & 0,959 & 0,816 & 7,537 & 17.03.2020 \\
+		Nikkei 225 & 0,759 & 1,268 & 1,161 & 6,221 & 07.08.2024 \\
+		\hline
+	\end{tabular}
+\end{table}
+
+Statystyki przedstawione w~tabeli~\ref{tab:statystyki_sigma}
+wskazują, że przeciętne poziomy zmienności warunkowej
+indeksów WIG20 i~Nikkei~225 są do siebie zbliżone.
+Najniższą średnią oraz medianę uzyskano dla S\&P~500.
+Jednocześnie dla tego indeksu odnotowano najwyższą
+wartość warunkowego odchylenia standardowego,
+wynoszącą około $7{,}54\%$.
+
+\subsubsection{Estymacja kwantyli innowacji}
+
+Dla każdego indeksu wyznaczono standaryzowane reszty $\widehat Z_t$,
+dzieląc różnicę między zaobserwowaną stopą zwrotu a~oszacowaną
+średnią warunkową przez oszacowane warunkowe odchylenie standardowe
+dla danej sesji. Następnie odwrócono znak reszt, tak aby stopom zwrotu
+znacznie niższym od średniej w~stosunku do zmienności danej sesji
+odpowiadały wysokie wartości $-\widehat Z_t$.
+
+Dla każdego indeksu do tego samego szeregu $-\widehat Z_t$
+zastosowano cztery estymatory kwantyli na poziomach $p=0{,}95$,
+$0{,}99$ i~$0{,}999$. Otrzymane oszacowania kwantyli rozkładu
+$-Z_t$ przedstawiono w~poniższych tabelach
+
+\begin{table}[H]
+	\centering
+	\caption{Oszacowania kwantyli innowacji ze zmienionym
+		znakiem dla WIG20.}
+	\label{tab:innowacje_wig20}
+	\begin{tabular}{ccccc}
+		\hline
+		$p$ & HF & Hutson & HD & JRS \\
+		\hline
+		0,95  & 1,649 & 1,650 & 1,653 & 1,649 \\
+		0,99  & 2,577 & 2,568 & 2,573 & 2,573 \\
+		0,999 & 4,618 & 4,593 & 4,619 & 4,593 \\
+		\hline
+	\end{tabular}
+\end{table}
+
+\begin{table}[H]
+	\centering
+	\caption{Oszacowania kwantyli innowacji ze zmienionym
+		znakiem dla S\&P~500.}
+	\label{tab:innowacje_sp500}
+	\begin{tabular}{ccccc}
+		\hline
+		$p$ & HF & Hutson & HD & JRS \\
+		\hline
+		0,95  & 1,796 & 1,789 & 1,786 & 1,796 \\
+		0,99  & 2,967 & 2,960 & 2,972 & 2,967 \\
+		0,999 & 5,058 & 5,053 & 5,047 & 5,056 \\
+		\hline
+	\end{tabular}
+\end{table}
+
+\begin{table}[H]
+	\centering
+	\caption{Oszacowania kwantyli innowacji ze zmienionym
+		znakiem dla Nikkei~225.}
+	\label{tab:innowacje_nikkei}
+	\begin{tabular}{ccccc}
+		\hline
+		$p$ & HF & Hutson & HD & JRS \\
+		\hline
+		0,95  & 1,715 & 1,716 & 1,718 & 1,714 \\
+		0,99  & 2,768 & 2,770 & 2,779 & 2,765 \\
+		0,999 & 4,791 & 4,781 & 4,808 & 4,775 \\
+		\hline
+	\end{tabular}
+\end{table}
+
+Dla WIG20 estymator Harrella--Davisa dał najwyższe oszacowanie przy $p=0{,}95$ i~$p=0{,}999$, a~przy $p=0{,}99$ najwyższy wynik uzyskano metodą Hyndmana--Fan. Przy $p=0{,}999$ widać
+dwie pary zbliżonych wyników. Estymatory Hyndmana--Fan i~Harrella--Davisa dały wartości w~pobliżu $4{,}619$, a~estymatory Hutsona oraz Jokiel-Rokity i~Siedlaczek dały wartości
+w~pobliżu $4{,}593$. Różnica między oszacowaniami dla
+$p=0{,}95$ i~$p=0{,}999$ była największa dla estymatora Harrella--Davisa ($2{,}966$), a~najmniejsza dla estymatora Hutsona ($2{,}942$).
+
+Dla S\&P~500 oszacowania estymatorów Hyndmana--Fan oraz Jokiel-Rokity i~Siedlaczek były bardzo zbliżone na wszystkich trzech poziomach. Estymator Harrella--Davisa dał najniższe oszacowania przy $p=0{,}95$ i~$p=0{,}999$, a~najwyższe przy $p=0{,}99$. Przy $p=0{,}999$ najwyższy wynik uzyskano metodą Hyndmana--Fan. Różnica między
+oszacowaniami dla $p=0{,}95$ i~$p=0{,}999$ była największa dla estymatora Hutsona ($3{,}264$), a~najmniejsza dla estymatora Jokiel-Rokity i~Siedlaczek ($3{,}261$).
+
+Dla Nikkei~225 estymator Harrella--Davisa dawał najwyższe oszacowania na wszystkich trzech poziomach, a~estymator Jokiel-Rokity i~Siedlaczek najniższe. Przy $p=0{,}999$ skrajne oszacowania wyniosły odpowiednio $4{,}808$ i~$4{,}775$. Różnica między oszacowaniami dla $p=0{,}95$ i~$p=0{,}999$ była największa dla Harrella--Davisa ($3{,}090$), a~najmniejsza dla Jokiel-Rokity i~Siedlaczek ($3{,}061$).
+
+Przy $p=0{,}999$ różnica między najwyższym a~najniższym oszacowaniem w~obrębie każdego indeksu wynosiła około $0{,}6\%$ dla WIG20, $0{,}2\%$ dla S\&P~500 i~$0{,}7\%$ dla Nikkei~225 w~odniesieniu do najniższego oszacowania. Harrell--Davis dał na tym poziomie najwyższe oszacowania dla WIG20 i~Nikkei~225,
+a~najniższe dla S\&P~500.
+
+\subsubsection{Oszacowania warunkowego VaR}
+
+Na podstawie informacji dostępnych do końca 2025~r.
+wyznaczono prognozy warunkowej średniej i~warunkowego
+odchylenia standardowego na pierwszą sesję giełdową
+2026~r. Otrzymane wartości zestawiono
+w~tabeli~\ref{tab:prognozy_garch}.
+
+\begin{table}[H]
+	\centering
+	\caption{Prognozy warunkowej średniej i~odchylenia
+		standardowego na pierwszą sesję 2026~r. (w~procentach).}
+	\label{tab:prognozy_garch}
+	\begin{tabular}{lcc}
+		\hline
+		Indeks & $\hat{\mu}_{t+1\mid t}$
+		& $\hat{\sigma}_{t+1\mid t}$ \\
+		\hline
+		WIG20      & 0,0231 & 0,9984 \\
+		S\&P 500   & 0,0789 & 0,6768 \\
+		Nikkei 225 & 0,0731 & 0,9541 \\
+		\hline
+	\end{tabular}
+\end{table}
+
+Dla każdego indeksu prognozy średniej i~odchylenia standardowego
+wykorzystano do przeliczenia kwantyli oszacowanych w~poprzedniej
+podsekcji na skalę dziennych strat. Jednodniowy warunkowy VaR
+dla estymatora $m$ obliczono ze wzoru
+\[
+\widehat{\mathrm{VaR}}_{t+1\mid t}^{(m)}(p)
+= -\widehat\mu_{t+1\mid t}
++ \widehat\sigma_{t+1\mid t}\,\widehat Q_{-Z}^{(m)}(p),
+\]
+gdzie $t$ oznacza ostatnią sesję danego indeksu w~okresie
+estymacji, a~$\widehat Q_{-Z}^{(m)}(p)$ jest oszacowaniem
+kwantyla innowacji ze zmienionym znakiem. Na przykład dla WIG20
+przy $p=0{,}999$ kwantyl oszacowany metodą Harrella--Davisa
+wyniósł około $4{,}619$. Po pomnożeniu go przez prognozowane
+odchylenie standardowe ($0{,}9984\%$) i~odjęciu prognozowanej
+średniej stopy zwrotu ($0{,}0231\%$) uzyskano VaR równy około
+$4{,}589\%$.
+
+\begin{table}[H]
+	\centering
+	\caption{Oszacowania warunkowego VaR dla WIG20
+		na pierwszą sesję 2026~r. (w~procentach).}
+	\label{tab:var_war_wig20}
+	\begin{tabular}{ccccc}
+		\hline
+		$p$ & HF & Hutson & HD & JRS \\
+		\hline
+		0,95  & 1,624 & 1,625 & 1,627 & 1,624 \\
+		0,99  & 2,550 & 2,541 & 2,546 & 2,546 \\
+		0,999 & 4,588 & 4,562 & 4,589 & 4,562 \\
+		\hline
+	\end{tabular}
+\end{table}
+
+\begin{table}[H]
+	\centering
+	\caption{Oszacowania warunkowego VaR dla S\&P~500
+		na pierwszą sesję 2026~r. (w~procentach).}
+	\label{tab:var_war_sp500}
+	\begin{tabular}{ccccc}
+		\hline
+		$p$ & HF & Hutson & HD & JRS \\
+		\hline
+		0,95  & 1,137 & 1,132 & 1,130 & 1,137 \\
+		0,99  & 1,929 & 1,924 & 1,932 & 1,929 \\
+		0,999 & 3,344 & 3,341 & 3,337 & 3,343 \\
+		\hline
+	\end{tabular}
+\end{table}
+
+\begin{table}[H]
+	\centering
+	\caption{Oszacowania warunkowego VaR dla Nikkei~225
+		na pierwszą sesję 2026~r. (w~procentach).}
+	\label{tab:var_war_nikkei}
+	\begin{tabular}{ccccc}
+		\hline
+		$p$ & HF & Hutson & HD & JRS \\
+		\hline
+		0,95  & 1,563 & 1,564 & 1,566 & 1,562 \\
+		0,99  & 2,568 & 2,570 & 2,578 & 2,565 \\
+		0,999 & 4,499 & 4,488 & 4,514 & 4,483 \\
+		\hline
+	\end{tabular}
+\end{table}
+
+Dla danego indeksu i~poziomu $p$ wszystkie oszacowania kwantyla przeliczono przy użyciu tych samych prognoz średniej i~odchylenia standardowego. Najwyższy kwantyl daje więc najwyższy warunkowy VaR. Aby ocenić, o~ile wybór estymatora zmienia wynik na skali strat, obliczono rozpiętość oszacowań VaR, czyli różnicę między najwyższą a~najniższą wartością dla danego indeksu i~poziomu~$p$.
+
+Dla WIG20 i~Nikkei~225 największą rozpiętość uzyskano przy $p=0{,}999$. Wyniosła ona odpowiednio około $0{,}027$ i~$0{,}031$ punktu procentowego. Dla S\&P~500 największą rozpiętość odnotowano przy $p=0{,}99$ i~wyniosła ona około $0{,}008$ punktu procentowego. Przy $p=0{,}999$ wyniosła około $0{,}007$ punktu procentowego.
+
+Dla każdego indeksu i~każdego z~czterech estymatorów
+przedstawiono przebieg warunkowego VaR na tle dziennych strat
+w~latach 2010--2025. Linia ciągła przedstawia warunkowy VaR,
+linia przerywana bezwarunkowy VaR, a~szary przebieg
+zaobserwowane straty. Obie wartości VaR na danym wykresie
+wyznaczono za pomocą tego samego estymatora kwantyla. Każdy
+wykres obejmuje trzy poziomy $p$.
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{var_war_wig20_hf.pdf}
+	\caption{WIG20. Warunkowy i~bezwarunkowy VaR według estymatora Hyndmana--Fan.}
+	\label{fig:var_war_wig20}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{var_war_wig20_hutson.pdf}
+	\caption{WIG20. Warunkowy i~bezwarunkowy VaR według estymatora Hutsona.}
+	\label{fig:var_war_wig20_hutson}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{var_war_wig20_hd.pdf}
+	\caption{WIG20. Warunkowy i~bezwarunkowy VaR według estymatora Harrella--Davisa.}
+	\label{fig:var_war_wig20_hd}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{var_war_wig20_jrs.pdf}
+	\caption{WIG20. Warunkowy i~bezwarunkowy VaR według estymatora JRS.}
+	\label{fig:var_war_wig20_jrs}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{var_war_sp500_hf.pdf}
+	\caption{S\&P~500. Warunkowy i~bezwarunkowy VaR według estymatora Hyndmana--Fan.}
+	\label{fig:var_war_sp500}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{var_war_sp500_hutson.pdf}
+	\caption{S\&P~500. Warunkowy i~bezwarunkowy VaR według estymatora Hutsona.}
+	\label{fig:var_war_sp500_hutson}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{var_war_sp500_hd.pdf}
+	\caption{S\&P~500. Warunkowy i~bezwarunkowy VaR według estymatora Harrella--Davisa.}
+	\label{fig:var_war_sp500_hd}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{var_war_sp500_jrs.pdf}
+	\caption{S\&P~500. Warunkowy i~bezwarunkowy VaR według estymatora JRS.}
+	\label{fig:var_war_sp500_jrs}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{var_war_nikkei_hf.pdf}
+	\caption{Nikkei~225. Warunkowy i~bezwarunkowy VaR według estymatora Hyndmana--Fan.}
+	\label{fig:var_war_nikkei}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{var_war_nikkei_hutson.pdf}
+	\caption{Nikkei~225. Warunkowy i~bezwarunkowy VaR według estymatora Hutsona.}
+	\label{fig:var_war_nikkei_hutson}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{var_war_nikkei_hd.pdf}
+	\caption{Nikkei~225. Warunkowy i~bezwarunkowy VaR według estymatora Harrella--Davisa.}
+	\label{fig:var_war_nikkei_hd}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{var_war_nikkei_jrs.pdf}
+	\caption{Nikkei~225. Warunkowy i~bezwarunkowy VaR według estymatora JRS.}
+	\label{fig:var_war_nikkei_jrs}
+\end{figure}
+\FloatBarrier
+Dla każdego indeksu i~ustalonego poziomu $p$ przebiegi
+warunkowego VaR uzyskane czterema metodami są bardzo podobne. Różnice między oszacowaniami są największe w~sesjach o~najwyższej oszacowanej zmienności warunkowej, lecz nawet wtedy pozostają niewielkie.
+
+\subsection{Porównanie estymatorów kwantyli w~analizie VaR}
+
+Dla każdego indeksu i~poziomu $p$ porównano wyniki czterech
+estymatorów. Rozpiętość oszacowań VaR obliczono jako różnicę
+między najwyższą a~najniższą wartością. Dla warunkowego VaR
+podano rozpiętość prognoz na pierwszą sesję 2026~r. oraz
+największą rozpiętość uzyskaną w~pojedynczej sesji w~latach
+2010--2025. W~kolumnach „Min. / maks.” wskazano estymatory
+dające odpowiednio najniższe i~najwyższe oszacowanie.
+Kolejność ustalono na podstawie wartości przed zaokrągleniem.
+
+\begin{table}[!htbp]
+	\centering
+	\caption{Rozpiętości oszacowań VaR (w~pkt proc.)
+		oraz estymatory dające najniższe i~najwyższe wyniki.}
+	\label{tab:porownanie_estymatorow_var}
+	\small
+	\setlength{\tabcolsep}{4pt}
+	\renewcommand{\arraystretch}{1.2}
+	
+	\begin{tabular}{@{}l c r c r r c@{}}
+		\toprule
+		& & \multicolumn{2}{c}{Bezwarunkowy VaR}
+		& \multicolumn{3}{c}{Warunkowy VaR} \\
+		\cmidrule(lr){3-4}\cmidrule(l){5-7}
+		Indeks & $p$ & Rozpiętość & Min. / maks.
+		& \multicolumn{1}{c}{\shortstack{Rozpiętość\\1. sesja 2026~r.}}
+		& \multicolumn{1}{c}{\shortstack{Maks. rozpiętość\\w~próbie (2010--2025)}}
+		& Min. / maks. \\
+		\midrule
+		WIG20 & 0,95  & 0,007 & JRS / HD    & 0,004 & 0,018 & JRS / HD \\
+		& 0,99  & 0,062 & JRS / HD    & 0,009 & 0,046 & Hutson / HF \\
+		& 0,999 & 0,640 & JRS / HD    & 0,027 & 0,130 & Hutson / HD \\
+		\addlinespace
+		S\&P~500 & 0,95  & 0,007 & JRS / HD    & 0,007 & 0,076 & HD / HF \\
+		& 0,99  & 0,018 & HD / HF     & 0,008 & 0,092 & Hutson / HD \\
+		& 0,999 & 0,868 & Hutson / HD & 0,007 & 0,081 & HD / HF \\
+		\addlinespace
+		Nikkei~225 & 0,95  & 0,004 & HD / HF  & 0,004 & 0,024 & JRS / HD \\
+		& 0,99  & 0,029 & HD / HF  & 0,013 & 0,085 & JRS / HD \\
+		& 0,999 & 0,229 & JRS / HD & 0,031 & 0,204 & JRS / HD \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\FloatBarrier
+
+Dla bezwarunkowego VaR wszystkie trzy indeksy wykazały
+największe różnice między estymatorami przy $p=0{,}999$.
+Najwyraźniej widać to dla S\&P~500, gdzie rozpiętość wzrosła
+z~$0{,}018$ punktu procentowego przy $p=0{,}99$ do $0{,}868$
+przy $p=0{,}999$. Dla warunkowego VaR tego indeksu rozpiętości
+były zbliżone na wszystkich trzech poziomach, a~największą
+odnotowano przy $p=0{,}99$.
+
+Przy $p=0{,}999$ estymator Harrella--Davisa dał najwyższe
+oszacowanie bezwarunkowego VaR dla wszystkich trzech indeksów.
+Dla S\&P~500 ten sam estymator dał najniższe oszacowanie
+warunkowego VaR. Jego pozycja w~porównaniu zmieniła się więc
+po zastosowaniu go do standaryzowanych reszt ze zmienionym
+znakiem zamiast do dziennych strat.
+
+\section{Podsumowanie}
+
+\begin{thebibliography}{99}
+	
+	\bibitem[Bollerslev(1986)]{Bollerslev1986}
+	T.~Bollerslev, Generalized autoregressive conditional
+	heteroskedasticity, \textit{Journal of Econometrics} 31(3),
+	307--327, 1986.
+	
+	\bibitem[Chambers i~in.(1976)]{ChambersMallowsStuck1976}
+	J.~M.~Chambers, C.~L.~Mallows, B.~W.~Stuck, A~method for
+	simulating stable random variables, \textit{Journal of the
+		American Statistical Association} 71(354), 340--344, 1976.
+	
+	\bibitem[Harrell i~Davis(1982)]{HarrellDavis1982}
+	F.~E.~Harrell, C.~E.~Davis, A~new distribution-free quantile
+	estimator, \textit{Biometrika} 69(3), 635--640, 1982.
+	
+	\bibitem[Hutson(2024)]{Hutson2022}
+	A.~D.~Hutson, The generalized sigmoidal quantile function,
+	\textit{Communications in Statistics -- Simulation and
+		Computation} 53(2), 799--813, 2024.
+	
+	\bibitem[Hyndman i~Fan(1996)]{HyndmanFan1996}
+	R.~J.~Hyndman, Y.~Fan, Sample quantiles in statistical packages,
+	\textit{The American Statistician} 50(4), 361--365, 1996.
+	
+	\bibitem[Jokiel-Rokita i~Pulit(2013)]{JR2013}
+	A.~Jokiel-Rokita, M.~Pulit, Nonparametric estimation of the ROC
+	curve based on smoothed empirical distribution functions,
+	\textit{Statistics and Computing} 23(6), 703--712, 2013.
+	
+	\bibitem[Jokiel-Rokita i~Siedlaczek(2019)]{JR2019}
+	A.~Jokiel-Rokita, A.~Siedlaczek, Quantile estimation via
+	distribution fitting, \textit{Applicationes Mathematicae} 46(2),
+	283--301, 2019.
+	
+	\bibitem[Ljung i~Box(1978)]{LjungBox1978}
+	G.~M.~Ljung, G.~E.~P.~Box, On a~measure of lack of fit in time
+	series models, \textit{Biometrika} 65(2), 297--303, 1978.
+	
+	\bibitem[Tagliafichi(2001)]{Tagliafichi2001}
+	R.~A.~Tagliafichi, The GARCH model and their application to the
+	VaR, \textit{ASTIN Colloquium}, Washington, 2001.
+	
+	\bibitem[Zieliński(1999)]{Zielinski1999}
+	R.~Zieliński, Best equivariant nonparametric estimator of
+	a~quantile, \textit{Statistics \& Probability Letters} 45,
+	79--84, 1999.
+	
+\end{thebibliography}
+\end{document}
