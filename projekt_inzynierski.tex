@@ -1882,7 +1882,109 @@ warunkowego VaR. Jego pozycja w~porównaniu zmieniła się więc
 po zastosowaniu go do standaryzowanych reszt ze zmienionym
 znakiem zamiast do dziennych strat.
 
-\section{Podsumowanie}
+\section{Podsumowanie}\label{sec:podsumowanie}
+
+Celem pracy było porównanie czterech nieparametrycznych
+estymatorów kwantyli wysokiego rzędu -- Hyndmana--Fan (HF),
+Hutsona, Harrella--Davisa (HD) oraz Jokiel-Rokity i~Siedlaczek
+(JRS) -- i~ocena ich przydatności do wyznaczania jednodniowej
+wartości zagrożonej ryzykiem. W~części metodologicznej
+przedstawiono konstrukcję estymatorów, ich własności, w~tym
+podział na L-estymatory i~estymatory, które nimi nie są, oraz
+kryteria oceny dokładności. Podstawowe znaczenie miało wśród
+nich kryterium Zielińskiego \citep{Zielinski1999}. Estymatory
+porównano w~badaniu symulacyjnym dla rozkładów $t$-Studenta
+i~$\alpha$-stabilnych (tabela~\ref{tab:rozklady_symulacja}),
+a~następnie zastosowano do dziennych strat indeksów WIG20,
+S\&P~500 i~Nikkei~225 z~lat 2010--2025. Wyznaczono przy tym VaR
+bezwarunkowy oraz warunkowy, oparty na modelu GARCH(1,1).
+
+Żaden z~estymatorów nie okazał się najlepszy we wszystkich
+scenariuszach. Ich uporządkowanie zależy od rzędu kwantyla,
+liczebności próby, kształtu ogona i~przyjętego kryterium,
+a~kluczową rolę odgrywa oczekiwana liczba obserwacji
+powyżej szacowanego kwantyla, $n(1-p)$. Gdy jest ona większa od
+jedności, estymatory działają wewnątrz próby i~różnią się
+niewiele (por. tabelę~\ref{tab:sym_fmad_p095}). Przy $n(1-p)<1$
+sytuacja się zmienia. O~dokładności decyduje wtedy możliwość
+wyjścia poza największą obserwację. Estymator HD nie może jej
+przekroczyć, dlatego zaniża kwantyl w~co najmniej $100p^{\,n}\%$
+prób, niezależnie od rozkładu
+(por. rysunek~\ref{fig:sym_niedoszacowania}). Estymator Hutsona
+może ekstrapolować na odległość rzędu parametru wygładzania i~w~tych
+warunkach był najdokładniejszy według kryterium Zielińskiego
+(por. tabele~\ref{tab:sym_fmad_p099} i~\ref{tab:sym_fmad_p0999}).
+Estymator JRS przekracza największą obserwację tylko nieznacznie,
+ale przy $p=0{,}999$ był dokładniejszy od HD we wszystkich
+scenariuszach, a~przy $n\geq 50$ najrzadziej zaniżał kwantyl, kosztem większego
+rozrzutu oszacowań. Przy rozkładach o~nieskończonej wariancji
+obciążenie i~MSE okazały się niemiarodajne, natomiast kryterium
+Zielińskiego pozostaje skończone. Trzeba jednak dodać, że przy
+$n(1-p)<1$ wszystkie estymatory zaniżały kwantyl w~zdecydowanej
+większości prób.
+
+W~analizie danych rzeczywistych próby liczyły około 4000~sesji
+(tabela~\ref{tab:liczebnosci_indeksow}), więc warunki były
+znacznie korzystniejsze niż w~symulacjach. W~wariancie
+bezwarunkowym oszacowania dla $p=0{,}95$ i~$p=0{,}99$ były bardzo
+zbliżone. Różnice wyraźnie wzrosły dopiero przy $p=0{,}999$,
+a~estymator HD dawał na tym poziomie najwyższe oszacowanie dla
+wszystkich trzech indeksów
+(por. tabele~\ref{tab:var_wig20}--\ref{tab:var_nikkei}).
+W~wariancie warunkowym rozpiętość prognoz VaR przy $p=0{,}999$
+była wielokrotnie mniejsza, a~przebiegi VaR wyznaczone różnymi
+estymatorami niemal się pokrywały
+(por. tabelę~\ref{tab:porownanie_estymatorow_var}
+i~rysunki~\ref{fig:var_war_wig20}--\ref{fig:var_war_nikkei_jrs}).
+Wybór estymatora miał więc w~podejściu warunkowym znacznie
+mniejsze znaczenie niż w~bezwarunkowym.
+Najbardziej zaskakujący okazał się wynik dla S\&P~500: ten sam
+estymator HD, który przy $p=0{,}999$ dał najwyższe oszacowanie
+VaR bezwarunkowego, w~wariancie warunkowym dał oszacowanie
+najniższe.
+
+Z~wyników można wyprowadzić proste zalecenia. Gdy $n(1-p)$ jest
+wyraźnie większe od jedności, wybór estymatora ma drugorzędne
+znaczenie. Przy bardzo ciężkich ogonach korzystniejsze są wtedy
+estymatory HF i~JRS. Są one w~przybliżeniu medianowo nieobciążone
+i~korzystają wyłącznie ze statystyk pozycyjnych o~numerach
+bliskich $np$, leżących poniżej kilku największych obserwacji,
+są więc odporne na pojedyncze bardzo duże wartości w~próbie.
+Estymator HD przypisuje dodatnią wagę największej obserwacji,
+a~estymator Hutsona zależy od odchylenia standardowego $s$, co
+czyni oba wrażliwymi na takie wartości; orientacyjnie widać to
+także na rysunku~\ref{fig:sym_mse}. Gdy $n(1-p)$ jest bliskie
+jedności lub mniejsze, lepiej unikać estymatorów ograniczonych
+przez największą obserwację. Najmniejszy błąd na skali
+dystrybuanty daje wtedy estymator Hutsona, a~najrzadziej zaniża
+kwantyl rzędu $0{,}999$ estymator JRS. Żaden z~nich nie usuwa
+jednak problemu systematycznego niedoszacowania.
+
+Praca ma kilka ograniczeń. Oszacowania VaR porównano między
+sobą, ale nie przeprowadzono weryfikacji wstecznej
+(ang.~\textit{backtesting}), więc nie wiadomo, który estymator
+lepiej odpowiada rzeczywistej częstości przekroczeń. Modele
+GARCH(1,1) dopasowano z~funkcją wiarygodności opartą na rozkładzie
+normalnym. Dla indeksu Nikkei~225 test Ljunga--Boxa wykazał
+autokorelację kwadratów reszt (tabela~\ref{tab:diagnostyka_garch}),
+co wskazuje na niepełne uchwycenie dynamiki zmienności. Badanie
+symulacyjne objęło tylko rozkłady symetryczne i~prawostronnie
+skośne, cztery liczebności próby i~trzy rzędy kwantyla,
+a~estymator Hutsona rozważano wyłącznie z~parametrem
+$\widehat{\tau}_n=s/\sqrt{n}$. Nie wyznaczano też przedziałów
+ufności dla kwantyli.
+
+W~dalszych badaniach warto przeprowadzić weryfikację wsteczną VaR
+i~rozważyć modele zmienności z~rozkładem innowacji o~cięższych
+ogonach. Warto też sprawdzić odporny wybór parametru wygładzania
+w~estymatorze Hutsona, bo właśnie wrażliwość $s$ na pojedyncze
+duże obserwacje była główną słabością tego estymatora przy
+rozkładach $\alpha$-stabilnych. Gdy $n(1-p)$ jest rzędu jedności
+lub mniejsze, same estymatory nieparametryczne nie wystarczają.
+Można wtedy sięgnąć po metody teorii wartości ekstremalnych,
+oparte na estymacji indeksu ogona. Osobnym zagadnieniem pozostają
+przedziały ufności dla kwantyli ekstremalnych oraz oczekiwana
+strata (ang.~\textit{Expected Shortfall}).
 
 \begin{thebibliography}{99}
 	
