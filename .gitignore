@@ -6,12 +6,11 @@
 *.synctex.gz
 *.fls
 *.fdb_latexmk
-projekt_inzynierski.pdf
 
-# R / RStudio
+# R
 .Rhistory
 .RData
 .Rproj.user/
 
-# artykuly (PDF-y z literatura nie ida do repo)
+# artykuly
 literatura/
