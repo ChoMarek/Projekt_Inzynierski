@@ -14,6 +14,6 @@ i szacowanie Value at Risk dla indeksów WIG20, S&P 500 i Nikkei 225.
 | `projekt_inzynierski.tex` | tekst pracy (LaTeX) |
 | `R/symulacje.R` | eksperymenty symulacyjne |
 | `R/analiza danych rzeczywistych.R` | analiza danych giełdowych i VaR |
-| `dane/` | notowania indeksów (CSV) |
+| `dane/` | notowania indeksów (CSV) + podsumowanie symulacji |
 | `tabele/` | tabele LaTeX generowane przez skrypty R |
 | `wykresy/` | wykresy PDF generowane przez skrypty R |
