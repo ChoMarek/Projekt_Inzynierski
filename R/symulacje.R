@@ -51,9 +51,9 @@ etykiety_tex <- setNames(sapply(rozklady, function(r) r$tex), nazwy_rozkladow)
 # Estymator Hutsona
 Hutson <- function(x, p) {
   tau <- sd(x) / sqrt(length(x))
-
+  
   if (tau == 0) return(x[1])
-
+  
   uniroot(
     function(q) mean(plogis((q - x) / tau)) - p,
     lower = min(x) + tau * (qlogis(p) - 1),
@@ -67,7 +67,7 @@ hd_kwantyl <- function(x, p) {
   xs <- sort(x)
   n <- length(xs)
   i <- 1:n
-
+  
   sapply(p, function(u) {
     a <- (n + 1) * u
     b <- (n + 1) * (1 - u)
@@ -79,20 +79,20 @@ hd_kwantyl <- function(x, p) {
 q_jrs <- function(x, p) {
   xs <- sort(x)
   n <- length(xs)
-
+  
   x0 <- 1.5 * xs[1] - 0.5 * xs[2]
   xn1 <- 1.5 * xs[n] - 0.5 * xs[n - 1]
-
+  
   ext <- c(x0, xs, xn1)
   C <- (ext[1:(n + 1)] + ext[2:(n + 2)]) / 2
   W <- diff(C)
-
+  
   a <- ifelse(W > 0, (xs - C[1:n]) / W, 0.5)
   FM <- (1:n - 1 + (a + 1 - rev(a)) / 2) / n
-
+  
   X <- c(as.vector(rbind(c(x0, C[2:n]), xs)), xn1)
   P <- c(as.vector(rbind((0:(n - 1)) / n, FM)), 1)
-
+  
   keep <- !duplicated(P)
   approx(P[keep], X[keep], xout = p, ties = "ordered")$y
 }
@@ -100,7 +100,7 @@ q_jrs <- function(x, p) {
 # Oszacowania wszystkich estymatorów dla jednej próby
 oszacowania <- function(x) {
   n <- length(x)
-
+  
   data.frame(
     p = p,
     HF = ifelse(p < 1 - 1 / n, quantile(x, p, type = 8, names = FALSE), NA),
@@ -120,7 +120,7 @@ symuluj <- function(r, n) {
     d$iteracja <- i
     d
   })
-
+  
   d <- do.call(rbind, wyniki)
   d$rozklad <- r$nazwa
   d$n <- n
@@ -172,12 +172,14 @@ podsumowanie <- do.call(rbind, lapply(
       mse_mcse = sd(d$blad^2) / sqrt(M),
       fmad_mcse = sd(abs(d$F_osz - d$p)) / sqrt(M),
       wasy_dol = pudelko[1], kwartyl1 = pudelko[2], mediana = pudelko[3],
-      kwartyl3 = pudelko[4], wasy_gora = pudelko[5]
+      kwartyl3 = pudelko[4], wasy_gora = pudelko[5],
+      odstajace = 100 * mean(d$blad < pudelko[1] | d$blad > pudelko[5]),
+      blad_min = min(d$blad), blad_max = max(d$blad)
     )
   }
 ))
 
-write.csv(podsumowanie, "tabele/sym_podsumowanie.csv", row.names = FALSE)
+write.csv(podsumowanie, "sym_podsumowanie.csv", row.names = FALSE)
 
 # TABELE
 
@@ -205,7 +207,7 @@ tabela_kwantyli <- data.frame(
 )
 names(tabela_kwantyli) <- c("Rozkład", "$p=0{,}95$", "$p=0{,}99$", "$p=0{,}999$")
 
-zapisz_tabele(tabela_kwantyli, "tabele/sym_kwantyle.tex",
+zapisz_tabele(tabela_kwantyli, "sym_kwantyle.tex",
               "Kwantyle teoretyczne $Q_F(p)$ rozkładów generujących dane.",
               "sym_kwantyle")
 
@@ -226,15 +228,15 @@ tabela_fmad <- function(u) {
   t[c(2, 1, 3:ncol(t))]
 }
 
-zapisz_tabele(tabela_fmad(0.95), "tabele/sym_fmad_p095.tex",
+zapisz_tabele(tabela_fmad(0.95), "sym_fmad_p095.tex",
               "Kryterium Zielińskiego $\\widehat{\\mathrm{FMAD}}$ dla $p=0{,}95$. Znak -- oznacza, że estymatora HF nie stosowano.",
               "sym_fmad_p095")
 
-zapisz_tabele(tabela_fmad(0.99), "tabele/sym_fmad_p099.tex",
+zapisz_tabele(tabela_fmad(0.99), "sym_fmad_p099.tex",
               "Kryterium Zielińskiego $\\widehat{\\mathrm{FMAD}}$ dla $p=0{,}99$. Znak -- oznacza, że estymatora HF nie stosowano.",
               "sym_fmad_p099")
 
-zapisz_tabele(tabela_fmad(0.999), "tabele/sym_fmad_p0999.tex",
+zapisz_tabele(tabela_fmad(0.999), "sym_fmad_p0999.tex",
               "Kryterium Zielińskiego $\\widehat{\\mathrm{FMAD}}$ dla $p=0{,}999$.",
               "sym_fmad_p0999")
 
@@ -274,7 +276,7 @@ rysuj_miare <- function(miara, opis, skala_log = FALSE) {
     labs(x = "Liczebność próby n", y = opis,
          colour = "Estymator", shape = "Estymator", linetype = "Estymator") +
     motyw
-
+  
   if (skala_log) {
     wykres + scale_y_log10(labels = liczby)
   } else {
@@ -309,11 +311,17 @@ print(wykres_mse)
 print(wykres_pudelka)
 
 # Wszystkie wykresy w jednym pliku PDF (jedna strona = jeden wykres)
-grDevices::cairo_pdf("wykresy/sym_wykresy.pdf", width = 8.2, height = 10.5,
+grDevices::cairo_pdf("sym_wykresy.pdf", width = 8.2, height = 10.5,
                      onefile = TRUE)
-print(wykres_fmad)             # strona 1
-print(wykres_niedoszacowania)  # strona 2
-print(wykres_bias)             # strona 3
-print(wykres_mse)              # strona 4
-print(wykres_pudelka)          # strona 5
+print(wykres_fmad)
+print(wykres_niedoszacowania)
+print(wykres_bias)
+print(wykres_mse)
+print(wykres_pudelka)
 dev.off()
+
+# Obserwacje odstające dla n = 50
+print(subset(podsumowanie, n == 50,
+             select = c(rozklad, p, estymator, wasy_dol, kwartyl1, kwartyl3,
+                        wasy_gora, odstajace, blad_min, blad_max)),
+      row.names = FALSE, digits = 3)
