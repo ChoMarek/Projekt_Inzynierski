@@ -606,6 +606,7 @@ wyznaczonymi na podstawie informacji dostępnej do końca
 sesji $t$.
 
 \begin{definition}[Ważony test Ljunga--Boxa]
+\label{def:ljung-box-wazony}
 Ważony test Ljunga--Boxa jest odmianą testu Ljunga--Boxa
 \citep{LjungBox1978}. Służy on do łącznej oceny autokorelacji
 szeregu czasowego dla opóźnień od $1$ do $h$. Hipoteza zerowa
@@ -617,7 +618,7 @@ gdzie $\rho_k$ oznacza autokorelację szeregu przy opóźnieniu $k$.
 Zgodnie z~hipotezą alternatywną co najmniej jedna z~tych
 autokorelacji jest różna od zera.
 
-Statystyka testowa ma postać
+Statystyka ważonego testu ma postać \citep{fisher2012weighted}
 \[
 Q_W = n(n+2)\sum_{k=1}^{h}
 \frac{h-k+1}{h}\,\frac{\widehat{\rho}_k^{\,2}}{n-k},
@@ -1303,7 +1304,8 @@ W~tabeli~\ref{tab:liczebnosci_indeksow} podano liczbę dziennych stóp zwrotu dl
 	\centering
 	\includegraphics[width=1.0\linewidth]{poziomy_indeksow.pdf}
 	\caption{Poziomy indeksów giełdowych w~latach 2010--2025
-		(pierwsza sesja 2010~r. = 100)}
+		wyrażone w~procentach względem poziomu zamknięcia
+		z~pierwszej sesji 2010~r. (pierwsza sesja = 100\%).}
 	\label{fig:poziomy_indeksow}
 \end{figure}
 
@@ -1424,7 +1426,12 @@ zależy od kwadratu składnika losowego oraz wariancji
 warunkowej z~poprzedniej sesji. Oznacza to, że w~modelu
 uwzględniono opóźnienie o~jedną sesję dla obu składników.
 
-Do oszacowania parametrów modeli GARCH wykorzystano funkcję wiarygodności opartą na rozkładzie normalnym. Kwantyle wyznaczono nieparametrycznie na podstawie standaryzowanych reszt ze zmienionym znakiem.
+Przykład zastosowania modelu GARCH do wyznaczania warunkowego
+VaR przedstawili \citet{mcneil2000frey}. Do oszacowania parametrów
+modeli GARCH wykorzystano funkcję wiarygodności opartą na
+rozkładzie normalnym. Kwantyle innowacji oszacowano
+nieparametrycznie na podstawie standaryzowanych reszt
+ze zmienionym znakiem.
 
 \begin{table}[H]
 	\centering
@@ -1481,8 +1488,10 @@ model dopasowany do indeksu Nikkei~225.
 	\end{tabular}
 \end{table}
 
-Za pomocą ważonego testu Ljunga--Boxa sprawdzono, czy po dopasowaniu
-modeli GARCH(1,1) w~standaryzowanych resztach pozostała autokorelacja.
+Za pomocą ważonego testu Ljunga--Boxa
+(por.~definicję~\ref{def:ljung-box-wazony}) sprawdzono, czy po
+dopasowaniu modeli GARCH(1,1) w~standaryzowanych resztach
+pozostała autokorelacja.
 Na poziomie istotności $0{,}05$ test nie wykazał autokorelacji
 samych reszt dla żadnego z~trzech indeksów przy badanych
 opóźnieniach (1, 2 i~5).
@@ -2033,6 +2042,17 @@ strata (ang.~\textit{Expected Shortfall}).
 	R.~Zieliński, Best equivariant nonparametric estimator of
 	a~quantile, \textit{Statistics \& Probability Letters} 45,
 	79--84, 1999.
+	
+	\bibitem[McNeil i Frey(2000)]{mcneil2000frey}
+	A.~J.~McNeil, R.~Frey, Estimation of tail-related risk measures
+	for heteroscedastic financial time series: an extreme value approach,
+	\textit{Journal of Empirical Finance} 7(3--4), 271--300, 2000.
+	
+	\bibitem[Fisher i Gallagher(2012)]{fisher2012weighted}
+	T.~J.~Fisher, C.~M.~Gallagher,
+	\textit{New Weighted Portmanteau Statistics for Time Series Goodness of Fit Testing},
+	\textit{Journal of the American Statistical Association}, 107(498),
+	777--787, 2012.
 	
 \end{thebibliography}
 \end{document}
