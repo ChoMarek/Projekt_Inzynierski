@@ -45,8 +45,8 @@ poziomy <- ggplot(dane, aes(data, baza100, colour = indeks)) +
   scale_colour_manual(values = kolory) +
   scale_x_date(breaks = lata, date_labels = "%Y") +
   labs(title = "Przebieg indeksów giełdowych w latach 2010–2025",
-       x = NULL, y = "Poziom indeksu", colour = NULL,
-       caption = "Źródło: ???") +
+       x = NULL, y = "Poziom indeksu (%)", colour = NULL,
+       caption = "Źródło: opracowanie własne na podstawie danych Stooq (WIG20, Nikkei 225)\ni Investing.com (S&P 500).") +
   motyw + theme(legend.position = "top")
 
 granica <- ceiling(max(abs(100 * dane$zwrot)) / 5) * 5
@@ -60,7 +60,7 @@ zwroty <- ggplot(dane, aes(data, 100 * zwrot, colour = indeks)) +
   coord_cartesian(ylim = c(-granica, granica)) +
   labs(title = "Dzienne logarytmiczne stopy zwrotu",
        x = NULL, y = "Stopa zwrotu (%)",
-       caption = "Źródło: ???") +
+       caption = "Źródło: opracowanie własne na podstawie danych Stooq (WIG20, Nikkei 225)\ni Investing.com (S&P 500).") +
   motyw + theme(strip.text = element_text(face = "bold", hjust = 0))
 
 print(poziomy)
